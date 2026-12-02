@@ -1,0 +1,300 @@
+<?php
+/**
+ * CRUST FOOD - Kitchen Display System (KDS).
+ * Auto-polls api/kitchen/poll.php every 10s and re-renders the board.
+ */
+require_once __DIR__ . '/../../config/app.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../includes/functions.php';
+require_once __DIR__ . '/../../includes/auth_check.php';
+$required = 'kitchen.view';
+require_once __DIR__ . '/../../includes/role_check.php';
+
+$pdo = db();
+
+// Initial server-side render data (same query as the API).
+$orders = $pdo->query(
+    "SELECT id, order_number, order_type, status, created_at, special_instructions
+     FROM orders
+     WHERE status IN ('confirmed','preparing','ready')
+     ORDER BY
+        FIELD(status, 'ready', 'preparing', 'confirmed'),
+        created_at ASC"
+)->fetchAll();
+
+$ids = array_column($orders, 'id');
+$itemsByOrder = [];
+if ($ids) {
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $itemStmt = $pdo->prepare("SELECT order_id, food_name, quantity, notes FROM order_items WHERE order_id IN ($in) ORDER BY id");
+    $itemStmt->execute($ids);
+    foreach ($itemStmt->fetchAll() as $row) {
+        $itemsByOrder[(int)$row['order_id']][] = $row;
+    }
+}
+
+// Counts
+$confirmedCount = count_rows('orders', "status = 'confirmed'");
+$preparingCount = count_rows('orders', "status = 'preparing'");
+$readyCount     = count_rows('orders', "status = 'ready'");
+
+$page_title = 'Kitchen Display';
+$active     = 'kitchen';
+require __DIR__ . '/../../includes/header.php';
+?>
+
+<div class="page-header">
+    <div>
+        <h2><i class="fa-solid fa-utensils text-warning me-2"></i>Kitchen Display System</h2>
+        <p class="breadcrumb-mini">Live order board &middot; auto-refresh every 10s</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        <span class="badge-status badge-info">Confirmed: <?php echo $confirmedCount; ?></span>
+        <span class="badge-status badge-warning">Preparing: <?php echo $preparingCount; ?></span>
+        <span class="badge-status badge-primary">Ready: <?php echo $readyCount; ?></span>
+        <button class="btn-outline-crust" id="refreshBtn" type="button">
+            <i class="fa-solid fa-rotate"></i> Refresh
+        </button>
+    </div>
+</div>
+
+<div id="kdsContainer">
+    <?php if (!$orders): ?>
+        <div class="crust-card">
+            <div class="card-body">
+                <div class="empty-state">
+                    <i class="fa-solid fa-utensils"></i>
+                    <h5>No active orders</h5>
+                    <p>The kitchen is all caught up. New confirmed orders will appear here automatically.</p>
+                </div>
+            </div>
+        </div>
+    <?php else: ?>
+        <div class="kds-board" id="kdsBoard">
+            <?php foreach ($orders as $o):
+                $items = $itemsByOrder[(int)$o['id']] ?? [];
+                $elapsed = max(0, time() - strtotime($o['created_at']));
+                $mins = (int)floor($elapsed / 60);
+                $secs = $elapsed % 60;
+                $elapsedStr = $mins . 'm ' . $secs . 's';
+            ?>
+                <div class="kds-card status-<?php echo e($o['status']); ?>" data-order-id="<?php echo (int)$o['id']; ?>">
+                    <div class="kds-head">
+                        <div>
+                            <div class="kds-no"><?php echo e($o['order_number']); ?></div>
+                            <span class="badge-status badge-info"><?php echo e(ORDER_TYPE_LABELS[$o['order_type']] ?? $o['order_type']); ?></span>
+                        </div>
+                        <div class="text-end">
+                            <div class="kds-time">
+                                <i class="fa-solid fa-clock"></i> <?php echo e($elapsedStr); ?>
+                            </div>
+                            <span class="badge-status badge-<?php echo ORDER_STATUS_COLORS[$o['status']] ?? 'secondary'; ?>">
+                                <?php echo e(ORDER_STATUS_LABELS[$o['status']] ?? $o['status']); ?>
+                            </span>
+                        </div>
+                    </div>
+
+                    <ul class="kds-items">
+                        <?php foreach ($items as $it): ?>
+                            <li>
+                                <span><?php echo e($it['food_name']); ?>
+                                    <?php if (!empty($it['notes'])): ?>
+                                        <small class="text-muted d-block fs-7">↳ <?php echo e($it['notes']); ?></small>
+                                    <?php endif; ?>
+                                </span>
+                                <span class="qty">x<?php echo (int)$it['quantity']; ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+
+                    <?php if (!empty($o['special_instructions'])): ?>
+                        <div class="kds-instructions">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                            <?php echo e($o['special_instructions']); ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="kds-actions">
+                        <?php if ($o['status'] === 'confirmed'): ?>
+                            <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/update_status.php">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="order_id" value="<?php echo (int)$o['id']; ?>">
+                                <input type="hidden" name="status" value="preparing">
+                                <input type="hidden" name="return" value="kitchen">
+                                <button type="submit" class="btn btn-warning">
+                                    <i class="fa-solid fa-fire"></i> Start
+                                </button>
+                            </form>
+                        <?php elseif ($o['status'] === 'preparing'): ?>
+                            <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/update_status.php">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="order_id" value="<?php echo (int)$o['id']; ?>">
+                                <input type="hidden" name="status" value="ready">
+                                <input type="hidden" name="return" value="kitchen">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fa-solid fa-check"></i> Mark Ready
+                                </button>
+                            </form>
+                        <?php elseif ($o['status'] === 'ready'): ?>
+                            <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/update_status.php">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="order_id" value="<?php echo (int)$o['id']; ?>">
+                                <input type="hidden" name="status" value="completed">
+                                <input type="hidden" name="return" value="kitchen">
+                                <button type="submit" class="btn btn-success"
+                                        onclick="return confirm('Complete this order? Inventory will be deducted.');">
+                                    <i class="fa-solid fa-circle-check"></i> Complete
+                                </button>
+                            </form>
+                        <?php endif; ?>
+
+                        <a href="<?php echo BASE_URL; ?>/admin/orders/view.php?id=<?php echo (int)$o['id']; ?>"
+                           class="btn btn-outline-secondary">
+                            <i class="fa-solid fa-eye"></i>
+                        </a>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+</div>
+
+<script>
+(function() {
+    const POLL_URL      = <?php echo json_encode(BASE_URL . '/api/kitchen/poll.php'); ?>;
+    const container     = document.getElementById('kdsContainer');
+    const refreshBtn    = document.getElementById('refreshBtn');
+    let   pollTimer     = null;
+
+    const ORDER_TYPE_LABELS = <?php echo json_encode(ORDER_TYPE_LABELS); ?>;
+    const ORDER_STATUS_LABELS = <?php echo json_encode(ORDER_STATUS_LABELS); ?>;
+    const ORDER_STATUS_COLORS = <?php echo json_encode(ORDER_STATUS_COLORS); ?>;
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+            '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+        })[c]);
+    }
+
+    function fmtElapsed(sec) {
+        sec = Math.max(0, parseInt(sec) || 0);
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return m + 'm ' + s + 's';
+    }
+
+    function actionButtons(o) {
+        const csrf = <?php echo json_encode(csrf_field()); ?>;
+        const updateUrl = <?php echo json_encode(BASE_URL . '/admin/orders/update_status.php'); ?>;
+        const viewUrl   = <?php echo json_encode(BASE_URL . '/admin/orders/'); ?> + 'view.php?id=' + o.id;
+
+        let btn = '';
+        if (o.status === 'confirmed') {
+            btn = `<form method="post" action="${updateUrl}">
+                ${csrf}
+                <input type="hidden" name="order_id" value="${o.id}">
+                <input type="hidden" name="status" value="preparing">
+                <input type="hidden" name="return" value="kitchen">
+                <button type="submit" class="btn btn-warning"><i class="fa-solid fa-fire"></i> Start</button>
+            </form>`;
+        } else if (o.status === 'preparing') {
+            btn = `<form method="post" action="${updateUrl}">
+                ${csrf}
+                <input type="hidden" name="order_id" value="${o.id}">
+                <input type="hidden" name="status" value="ready">
+                <input type="hidden" name="return" value="kitchen">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Mark Ready</button>
+            </form>`;
+        } else if (o.status === 'ready') {
+            btn = `<form method="post" action="${updateUrl}">
+                ${csrf}
+                <input type="hidden" name="order_id" value="${o.id}">
+                <input type="hidden" name="status" value="completed">
+                <input type="hidden" name="return" value="kitchen">
+                <button type="submit" class="btn btn-success" onclick="return confirm('Complete this order? Inventory will be deducted.');">
+                    <i class="fa-solid fa-circle-check"></i> Complete
+                </button>
+            </form>`;
+        }
+        return btn + `<a href="${viewUrl}" class="btn btn-outline-secondary"><i class="fa-solid fa-eye"></i></a>`;
+    }
+
+    function renderBoard(data) {
+        if (!data.orders || !data.orders.length) {
+            container.innerHTML = `<div class="crust-card"><div class="card-body">
+                <div class="empty-state">
+                    <i class="fa-solid fa-utensils"></i>
+                    <h5>No active orders</h5>
+                    <p>The kitchen is all caught up.</p>
+                </div>
+            </div></div>`;
+            return;
+        }
+        const html = data.orders.map(o => {
+            const items = (o.items || []).map(it => `
+                <li>
+                    <span>${esc(it.name)}
+                        ${it.notes ? `<small class="text-muted d-block fs-7">↳ ${esc(it.notes)}</small>` : ''}
+                    </span>
+                    <span class="qty">x${parseInt(it.qty)}</span>
+                </li>`).join('');
+
+            const instr = o.instructions
+                ? `<div class="kds-instructions"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(o.instructions)}</div>`
+                : '';
+
+            return `<div class="kds-card status-${esc(o.status)}" data-order-id="${o.id}">
+                <div class="kds-head">
+                    <div>
+                        <div class="kds-no">${esc(o.order_number)}</div>
+                        <span class="badge-status badge-info">${esc(ORDER_TYPE_LABELS[o.order_type] || o.order_type)}</span>
+                    </div>
+                    <div class="text-end">
+                        <div class="kds-time"><i class="fa-solid fa-clock"></i> ${fmtElapsed(o.elapsed_seconds)}</div>
+                        <span class="badge-status badge-${ORDER_STATUS_COLORS[o.status] || 'secondary'}">
+                            ${esc(ORDER_STATUS_LABELS[o.status] || o.status)}
+                        </span>
+                    </div>
+                </div>
+                <ul class="kds-items">${items}</ul>
+                ${instr}
+                <div class="kds-actions">${actionButtons(o)}</div>
+            </div>`;
+        }).join('');
+
+        container.innerHTML = `<div class="kds-board" id="kdsBoard">${html}</div>`;
+    }
+
+    async function poll() {
+        try {
+            const res = await fetch(POLL_URL, { credentials: 'same-origin' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            if (data && data.success) {
+                renderBoard(data);
+            }
+        } catch (err) {
+            // Silent fail - keep showing the previous render.
+            console.warn('KDS poll failed:', err);
+        }
+    }
+
+    refreshBtn && refreshBtn.addEventListener('click', poll);
+
+    // Kick off polling every 10 seconds.
+    pollTimer = setInterval(poll, 10000);
+
+    // Pause polling when the tab is hidden, resume when visible.
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+        } else if (!pollTimer) {
+            poll();
+            pollTimer = setInterval(poll, 10000);
+        }
+    });
+})();
+</script>
+
+<?php require __DIR__ . '/../../includes/footer.php';

@@ -1,0 +1,164 @@
+<?php
+/**
+ * CRUST FOOD - Create supplier.
+ */
+require_once __DIR__ . '/../../config/app.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../includes/functions.php';
+require_once __DIR__ . '/../../includes/auth_check.php';
+$required = 'suppliers.manage';
+require_once __DIR__ . '/../../includes/role_check.php';
+
+$pdo = db();
+
+$errors = [];
+$form = [
+    'name'           => '',
+    'contact_person' => '',
+    'phone'          => '',
+    'email'          => '',
+    'address'        => '',
+    'status'         => 'active',
+];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
+
+    $form['name']           = trim($_POST['name'] ?? '');
+    $form['contact_person'] = trim($_POST['contact_person'] ?? '');
+    $form['phone']          = trim($_POST['phone'] ?? '');
+    $form['email']          = trim($_POST['email'] ?? '');
+    $form['address']        = trim($_POST['address'] ?? '');
+    $form['status']         = in_array($_POST['status'] ?? '', ['active', 'inactive'], true) ? $_POST['status'] : 'active';
+
+    if ($form['name'] === '') {
+        $errors[] = 'Supplier name is required.';
+    } elseif (mb_strlen($form['name']) > 150) {
+        $errors[] = 'Name must not exceed 150 characters.';
+    }
+    if ($form['email'] !== '' && !filter_var($form['email'], FILTER_VALIDATE_EMAIL)) {
+        $errors[] = 'Email address is invalid.';
+    }
+    if ($form['contact_person'] !== '' && mb_strlen($form['contact_person']) > 100) {
+        $errors[] = 'Contact person name must not exceed 100 characters.';
+    }
+
+    if (!$errors) {
+        try {
+            $stmt = $pdo->prepare('INSERT INTO suppliers
+                                   (name, contact_person, phone, email, address, outstanding, status, created_at, updated_at)
+                                   VALUES (?, ?, ?, ?, ?, 0.00, ?, NOW(), NOW())');
+            $stmt->execute([
+                $form['name'],
+                $form['contact_person'] ?: null,
+                $form['phone']          ?: null,
+                $form['email']          ?: null,
+                $form['address']        ?: null,
+                $form['status'],
+            ]);
+            $newId = (int)$pdo->lastInsertId();
+            log_activity('Create Supplier', 'suppliers', 'Created supplier: ' . $form['name'] . ' (ID #' . $newId . ')');
+            set_flash('success', 'Supplier "' . $form['name'] . '" added successfully.');
+            redirect(BASE_URL . '/admin/suppliers/');
+        } catch (Throwable $e) {
+            $errors[] = 'Could not save supplier. ' . $e->getMessage();
+        }
+    }
+}
+
+$page_title = 'Add Supplier';
+$active     = 'suppliers';
+require __DIR__ . '/../../includes/header.php';
+?>
+<div class="page-header">
+    <div>
+        <h2><i class="fa-solid fa-plus me-2 text-warning"></i>Add Supplier</h2>
+        <p class="breadcrumb-mini"><a href="<?php echo BASE_URL; ?>/admin/suppliers/">Suppliers</a> / Add</p>
+    </div>
+    <a href="<?php echo BASE_URL; ?>/admin/suppliers/" class="btn-outline-crust"><i class="fa-solid fa-arrow-left"></i> Back</a>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="crust-card">
+            <div class="card-header"><h5><i class="fa-solid fa-truck me-2 text-warning"></i>Supplier Details</h5></div>
+            <div class="card-body">
+                <?php if ($errors): ?>
+                    <div class="alert alert-danger">
+                        <ul class="mb-0">
+                            <?php foreach ($errors as $err): ?>
+                                <li><?php echo e($err); ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                <?php endif; ?>
+
+                <form method="POST" action="<?php echo BASE_URL; ?>/admin/suppliers/create.php" data-validate>
+                    <?php echo csrf_field(); ?>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Supplier Name <span class="required">*</span></label>
+                            <input type="text" name="name" class="form-control"
+                                   data-rules="required|max:150"
+                                   value="<?php echo e($form['name']); ?>"
+                                   placeholder="e.g. ABC Foods Pvt Ltd">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Contact Person</label>
+                            <input type="text" name="contact_person" class="form-control"
+                                   value="<?php echo e($form['contact_person']); ?>"
+                                   placeholder="e.g. John Doe">
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Phone</label>
+                            <input type="text" name="phone" class="form-control"
+                                   value="<?php echo e($form['phone']); ?>"
+                                   placeholder="03xx-xxxxxxx">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" name="email" class="form-control"
+                                   value="<?php echo e($form['email']); ?>"
+                                   placeholder="contact@supplier.com">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Address</label>
+                        <textarea name="address" class="form-control" rows="3"
+                                  placeholder="Full address..."><?php echo e($form['address']); ?></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Status</label>
+                        <select name="status" class="form-select">
+                            <option value="active"   <?php echo $form['status'] === 'active'   ? 'selected' : ''; ?>>Active</option>
+                            <option value="inactive" <?php echo $form['status'] === 'inactive' ? 'selected' : ''; ?>>Inactive</option>
+                        </select>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn-crust"><i class="fa-solid fa-save"></i> Save Supplier</button>
+                        <a href="<?php echo BASE_URL; ?>/admin/suppliers/" class="btn-outline-crust">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="crust-card">
+            <div class="card-header"><h5><i class="fa-solid fa-circle-info me-2 text-warning"></i>Tips</h5></div>
+            <div class="card-body fs-7">
+                <p><i class="fa-solid fa-check text-success me-2"></i>Suppliers are linked to <b>Purchases</b> — track outstanding balances per supplier.</p>
+                <p><i class="fa-solid fa-check text-success me-2"></i>Set a supplier to <b>Inactive</b> to hide them from the new-purchase dropdown.</p>
+                <p class="mb-0"><i class="fa-solid fa-check text-success me-2"></i>Suppliers with purchases cannot be deleted.</p>
+            </div>
+        </div>
+    </div>
+</div>
+<?php require __DIR__ . '/../../includes/footer.php';

@@ -1,0 +1,244 @@
+<?php
+/**
+ * CRUST FOOD - Customer Home Page
+ */
+require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/functions.php';
+
+// Featured foods
+$featured = db()->query("SELECT f.*, c.name AS cat_name FROM food_items f
+                         JOIN categories c ON c.id = f.category_id
+                         WHERE f.is_featured = 1 AND f.is_available = 1
+                         ORDER BY f.id LIMIT 8")->fetchAll();
+
+// Best sellers (by order quantity)
+$bestsellers = db()->query("SELECT f.*, c.name AS cat_name, SUM(oi.quantity) AS sold
+                            FROM food_items f
+                            JOIN categories c ON c.id = f.category_id
+                            JOIN order_items oi ON oi.food_id = f.id
+                            GROUP BY f.id ORDER BY sold DESC LIMIT 4")->fetchAll();
+
+// Categories
+$categories = db()->query("SELECT * FROM categories WHERE status = 'active' ORDER BY sort_order")->fetchAll();
+
+// Deals
+$deals = db()->query("SELECT * FROM food_items WHERE category_id = 8 AND is_available = 1 ORDER BY price LIMIT 3")->fetchAll();
+
+$page_title = 'Home';
+$active_page = 'home';
+require __DIR__ . '/header.php';
+?>
+
+<!-- Hero Section -->
+<section class="hero-section" style="background:linear-gradient(135deg,#111 0%,#292929 100%);color:#fff;padding:60px 0;position:relative;overflow:hidden;">
+    <div class="container">
+        <div class="row align-items-center" style="position:relative;z-index:2;">
+            <div class="col-lg-6 hero-content">
+                <span style="background:var(--crust-yellow);color:#111;padding:6px 16px;border-radius:20px;font-size:13px;font-weight:600;display:inline-block;margin-bottom:16px;">
+                    <i class="fa-solid fa-fire"></i> #1 Fast Food in Town
+                </span>
+                <h1 style="font-size:52px;font-weight:900;line-height:1.1;margin-bottom:18px;">
+                    Fresh, Crispy &<br>
+                    <span style="color:var(--crust-yellow);">Delicious Food</span><br>
+                    Made With Love
+                </h1>
+                <p style="font-size:16px;color:#c5c5c5;margin-bottom:28px;max-width:480px;">
+                    Order from our wide range of burgers, pizzas, fried chicken and more.
+                    Dine-in, takeaway or delivery - your choice!
+                </p>
+                <div class="d-flex gap-3 flex-wrap">
+                    <a href="<?php echo BASE_URL; ?>/customer/menu.php" class="btn-crust" style="padding:14px 30px;font-size:15px;">
+                        <i class="fa-solid fa-burger"></i> Order Now
+                    </a>
+                    <a href="<?php echo BASE_URL; ?>/customer/menu.php?cat=8" class="btn-outline-crust" style="padding:12px 28px;font-size:15px;border-color:var(--crust-yellow);color:var(--crust-yellow);">
+                        View Deals <i class="fa-solid fa-arrow-right"></i>
+                    </a>
+                </div>
+                <div class="d-flex gap-4 mt-4 flex-wrap">
+                    <div><div style="font-size:28px;font-weight:800;color:var(--crust-yellow);">15+</div><small style="color:#999;">Menu Items</small></div>
+                    <div><div style="font-size:28px;font-weight:800;color:var(--crust-yellow);">30min</div><small style="color:#999;">Avg Delivery</small></div>
+                    <div><div style="font-size:28px;font-weight:800;color:var(--crust-yellow);">100%</div><small style="color:#999;">Fresh Food</small></div>
+                </div>
+            </div>
+            <div class="col-lg-6 text-center d-none d-lg-block">
+                <div style="position:relative;">
+                    <div style="font-size:280px;color:rgba(245,196,0,.12);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);">
+                        <i class="fa-solid fa-pizza-slice"></i>
+                    </div>
+                    <div style="position:relative;z-index:2;background:var(--crust-yellow);width:320px;height:320px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto;box-shadow:0 20px 60px rgba(245,196,0,.4);">
+                        <i class="fa-solid fa-burger" style="font-size:140px;color:#111;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Categories -->
+<section style="padding:50px 0;background:#fff;">
+    <div class="container">
+        <div class="text-center mb-5">
+            <h2 style="font-weight:800;font-size:32px;">Browse Our <span style="color:var(--crust-yellow-dark);">Categories</span></h2>
+            <p style="color:#777;">Pick your favorite category and start ordering</p>
+        </div>
+        <div class="row g-3">
+            <?php foreach ($categories as $cat): ?>
+                <div class="col-6 col-md-3">
+                    <a href="<?php echo BASE_URL; ?>/customer/menu.php?cat=<?php echo $cat['id']; ?>" style="text-decoration:none;">
+                        <div class="category-card" style="background:var(--crust-light-gray);border-radius:16px;padding:24px 12px;text-align:center;transition:all .2s;border:2px solid transparent;">
+                            <div style="width:64px;height:64px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:28px;color:var(--crust-yellow-dark);">
+                                <?php
+                                $icons = [1=>'fa-burger',2=>'fa-pizza-slice',3=>'fa-drumstick-bite',4=>'fa-drumstick-bite',5=>'fa-bacon',6=>'fa-cookie-bite',7=>'fa-mug-hot',8=>'fa-tags'];
+                                $ic = $icons[$cat['id']] ?? 'fa-utensils';
+                                ?>
+                                <i class="fa-solid <?php echo $ic; ?>"></i>
+                            </div>
+                            <div style="font-weight:700;color:#111;font-size:14px;"><?php echo e($cat['name']); ?></div>
+                        </div>
+                    </a>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</section>
+
+<!-- Featured Items -->
+<section style="padding:50px 0;background:var(--crust-light-gray);">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+            <div>
+                <h2 style="font-weight:800;font-size:32px;margin:0;">Featured <span style="color:var(--crust-yellow-dark);">Items</span></h2>
+                <p style="color:#777;margin:0;">Handpicked favorites just for you</p>
+            </div>
+            <a href="<?php echo BASE_URL; ?>/customer/menu.php" class="btn-outline-crust">View All Menu</a>
+        </div>
+        <div class="row g-4">
+            <?php if (!$featured): ?>
+                <div class="col-12"><div class="empty-state"><i class="fa-solid fa-utensils"></i><h5>No featured items yet</h5></div></div>
+            <?php else: foreach ($featured as $f): ?>
+                <div class="col-sm-6 col-lg-3">
+                    <div class="food-card" style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.06);transition:all .2s;height:100%;">
+                        <div style="height:180px;background:linear-gradient(135deg,#f5f5f5,#e8e8e8);display:flex;align-items:center;justify-content:center;position:relative;">
+                            <?php if ($f['image']): ?>
+                                <img src="<?php echo UPLOADS_URL.'/food/'.$f['image']; ?>" style="width:100%;height:100%;object-fit:cover;" alt="">
+                            <?php else: ?>
+                                <i class="fa-solid fa-burger" style="font-size:64px;color:var(--crust-yellow);"></i>
+                            <?php endif; ?>
+                            <?php if ($f['is_featured']): ?>
+                                <span style="position:absolute;top:10px;left:10px;background:var(--crust-yellow);color:#111;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;"><i class="fa-solid fa-star"></i> Featured</span>
+                            <?php endif; ?>
+                        </div>
+                        <div style="padding:16px;">
+                            <small style="color:#999;font-size:11px;text-transform:uppercase;font-weight:600;"><?php echo e($f['cat_name']); ?></small>
+                            <h5 style="font-weight:700;margin:4px 0;font-size:16px;"><?php echo e($f['name']); ?></h5>
+                            <p style="color:#777;font-size:12px;margin-bottom:12px;height:32px;overflow:hidden;"><?php echo e($f['description']); ?></p>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span style="font-weight:800;color:#111;font-size:18px;"><?php echo money($f['price']); ?></span>
+                                <button onclick="crustAddToCart(<?php echo $f['id']; ?>,1)" class="btn-crust" style="padding:7px 14px;font-size:13px;"><i class="fa-solid fa-plus"></i> Add</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; endif; ?>
+        </div>
+    </div>
+</section>
+
+<!-- Deals Banner -->
+<section style="padding:40px 0;background:#fff;">
+    <div class="container">
+        <div style="background:linear-gradient(135deg,#111 0%,#292929 100%);border-radius:24px;padding:40px;position:relative;overflow:hidden;">
+            <div style="position:absolute;right:-40px;top:-40px;font-size:200px;color:rgba(245,196,0,.08);"><i class="fa-solid fa-tags"></i></div>
+            <div class="row align-items-center position-relative" style="z-index:2;">
+                <div class="col-md-7">
+                    <span style="background:var(--crust-yellow);color:#111;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:700;">SPECIAL OFFERS</span>
+                    <h2 style="color:#fff;font-weight:900;font-size:36px;margin:14px 0 10px;">Save Big With Our<br><span style="color:var(--crust-yellow);">Combo Deals</span></h2>
+                    <p style="color:#bbb;margin-bottom:20px;">Perfect for sharing with family and friends. More food, less price!</p>
+                    <a href="<?php echo BASE_URL; ?>/customer/menu.php?cat=8" class="btn-crust" style="padding:12px 28px;">Browse All Deals <i class="fa-solid fa-arrow-right"></i></a>
+                </div>
+                <div class="col-md-5 d-none d-md-block">
+                    <?php if ($deals): $d = $deals[0]; ?>
+                    <div style="background:rgba(245,196,0,.1);border:2px solid var(--crust-yellow);border-radius:16px;padding:20px;text-align:center;">
+                        <i class="fa-solid fa-tags" style="font-size:48px;color:var(--crust-yellow);"></i>
+                        <h4 style="color:#fff;margin:10px 0 4px;"><?php echo e($d['name']); ?></h4>
+                        <p style="color:#bbb;font-size:13px;"><?php echo e($d['description']); ?></p>
+                        <div style="font-size:28px;font-weight:900;color:var(--crust-yellow);"><?php echo money($d['price']); ?></div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Best Sellers -->
+<?php if ($bestsellers): ?>
+<section style="padding:50px 0;background:var(--crust-light-gray);">
+    <div class="container">
+        <div class="text-center mb-4">
+            <h2 style="font-weight:800;font-size:32px;">Best <span style="color:var(--crust-yellow-dark);">Sellers</span></h2>
+            <p style="color:#777;">Our most loved items by customers</p>
+        </div>
+        <div class="row g-4">
+            <?php foreach ($bestsellers as $f): ?>
+                <div class="col-md-6 col-lg-3">
+                    <div class="food-card" style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.06);height:100%;">
+                        <div style="height:160px;background:linear-gradient(135deg,#f5f5f5,#e8e8e8);display:flex;align-items:center;justify-content:center;position:relative;">
+                            <?php if ($f['image']): ?>
+                                <img src="<?php echo UPLOADS_URL.'/food/'.$f['image']; ?>" style="width:100%;height:100%;object-fit:cover;" alt="">
+                            <?php else: ?>
+                                <i class="fa-solid fa-crown" style="font-size:48px;color:var(--crust-yellow);"></i>
+                            <?php endif; ?>
+                            <span style="position:absolute;top:10px;right:10px;background:#111;color:var(--crust-yellow);font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;">
+                                <i class="fa-solid fa-fire"></i> <?php echo (int)$f['sold']; ?> sold
+                            </span>
+                        </div>
+                        <div style="padding:16px;">
+                            <h5 style="font-weight:700;margin:0 0 6px;font-size:16px;"><?php echo e($f['name']); ?></h5>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span style="font-weight:800;color:#111;font-size:18px;"><?php echo money($f['price']); ?></span>
+                                <button onclick="crustAddToCart(<?php echo $f['id']; ?>,1)" class="btn-crust" style="padding:7px 14px;font-size:13px;"><i class="fa-solid fa-plus"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
+
+<!-- Testimonials -->
+<section style="padding:50px 0;background:#fff;">
+    <div class="container">
+        <div class="text-center mb-4">
+            <h2 style="font-weight:800;font-size:32px;">What Our <span style="color:var(--crust-yellow-dark);">Customers Say</span></h2>
+        </div>
+        <div class="row g-4">
+            <?php
+            $testimonials = [
+                ['name'=>'Ahmed Raza','text'=>'Best burgers in Karachi! The zinger combo is my favorite. Fast delivery and great taste.'],
+                ['name'=>'Sana Khan','text'=>'CRUST FOOD pizza is amazing. Fresh ingredients and the cheese is so good. Highly recommended!'],
+                ['name'=>'Bilal Hussain','text'=>'Ordered the family deal for a gathering. Everyone loved it. Great value for money.'],
+            ];
+            foreach ($testimonials as $t):
+            ?>
+            <div class="col-md-4">
+                <div style="background:var(--crust-light-gray);border-radius:16px;padding:24px;height:100%;">
+                    <div style="color:var(--crust-yellow);font-size:18px;margin-bottom:10px;">
+                        <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+                    </div>
+                    <p style="color:#555;font-size:14px;font-style:italic;margin-bottom:16px;">"<?php echo e($t['text']); ?>"</p>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <div style="width:40px;height:40px;background:var(--crust-yellow);color:#111;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;"><?php echo e(strtoupper(substr($t['name'],0,1))); ?></div>
+                        <strong><?php echo e($t['name']); ?></strong>
+                    </div>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</section>
+
+<?php require __DIR__ . '/footer.php'; ?>

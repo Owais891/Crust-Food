@@ -1,0 +1,90 @@
+<?php
+/**
+ * CRUST FOOD - Kitchen polling API.
+ * Returns JSON of active kitchen orders (confirmed / preparing / ready).
+ *
+ * Response:
+ *   { success: true, orders: [ { id, order_number, order_type, status,
+ *       created_at, elapsed_seconds, instructions, items: [ {name, qty, notes} ] } ] }
+ */
+require_once __DIR__ . '/../../config/app.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../includes/functions.php';
+require_once __DIR__ . '/../../includes/auth_check.php';
+$required = 'kitchen.view';
+require_once __DIR__ . '/../../includes/role_check.php';
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate');
+
+$pdo = db();
+
+$orders = $pdo->query(
+    "SELECT id, order_number, order_type, status, created_at, special_instructions
+     FROM orders
+     WHERE status IN ('confirmed','preparing','ready')
+     ORDER BY
+        FIELD(status, 'ready', 'preparing', 'confirmed'),
+        created_at ASC"
+)->fetchAll();
+
+if (!$orders) {
+    echo json_encode(['success' => true, 'orders' => [], 'server_time' => time()]);
+    exit;
+}
+
+$ids = array_column($orders, 'id');
+$in  = implode(',', array_fill(0, count($ids), '?'));
+
+$itemStmt = $pdo->prepare(
+    "SELECT order_id, food_name, quantity, notes
+     FROM order_items
+     WHERE order_id IN ($in)
+     ORDER BY id"
+);
+$itemStmt->execute($ids);
+$itemsByOrder = [];
+foreach ($itemStmt->fetchAll() as $row) {
+    $itemsByOrder[(int)$row['order_id']][] = [
+        'name'  => $row['food_name'],
+        'qty'   => (int)$row['quantity'],
+        'notes' => $row['notes'],
+    ];
+}
+
+// Latest status-history note per order (for kitchen display).
+$noteStmt = $pdo->prepare(
+    "SELECT order_id, note
+     FROM order_status_history
+     WHERE id IN (
+        SELECT MAX(id) FROM order_status_history WHERE order_id IN ($in) GROUP BY order_id
+     )"
+);
+$noteStmt->execute($ids);
+$notesByOrder = [];
+foreach ($noteStmt->fetchAll() as $row) {
+    $notesByOrder[(int)$row['order_id']] = $row['note'];
+}
+
+$now = time();
+$out = [];
+foreach ($orders as $o) {
+    $elapsed = $now - strtotime($o['created_at']);
+    $out[] = [
+        'id'             => (int)$o['id'],
+        'order_number'   => $o['order_number'],
+        'order_type'     => $o['order_type'],
+        'status'         => $o['status'],
+        'created_at'     => $o['created_at'],
+        'elapsed_seconds'=> max(0, $elapsed),
+        'instructions'   => $o['special_instructions'],
+        'note'           => $notesByOrder[(int)$o['id']] ?? null,
+        'items'          => $itemsByOrder[(int)$o['id']] ?? [],
+    ];
+}
+
+echo json_encode([
+    'success'     => true,
+    'server_time' => $now,
+    'orders'      => $out,
+], JSON_UNESCAPED_UNICODE);

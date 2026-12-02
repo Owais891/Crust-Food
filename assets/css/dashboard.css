@@ -1,0 +1,229 @@
+/* =====================================================================
+   CRUST FOOD - Dashboard / Admin Layout
+   ===================================================================== */
+
+/* ---------- Admin shell ---------- */
+.admin-body { background: var(--crust-light-gray); }
+.admin-wrapper { display: flex; min-height: 100vh; }
+
+/* ---------- Sidebar ---------- */
+.crust-sidebar {
+    width: 260px;
+    background: var(--crust-black);
+    color: #b5b5b5;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 1040;
+    transition: transform .3s ease;
+}
+.sidebar-brand {
+    padding: 20px 22px;
+    border-bottom: 1px solid #2a2a2a;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.sidebar-brand a { display: flex; align-items: center; gap: 10px; color: #fff; font-size: 22px; font-weight: 800; }
+.brand-icon {
+    width: 38px; height: 38px;
+    background: var(--crust-yellow);
+    color: var(--crust-black);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+}
+.btn-toggle-sidebar { background: transparent; border: none; color: #fff; font-size: 18px; cursor: pointer; }
+
+.sidebar-nav { flex: 1; overflow-y: auto; padding: 14px 0; }
+.sidebar-nav .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 22px;
+    color: #b5b5b5;
+    font-size: 14px;
+    font-weight: 500;
+    border-left: 3px solid transparent;
+    transition: all .15s ease;
+    white-space: nowrap;
+}
+.sidebar-nav .nav-link i { width: 20px; text-align: center; font-size: 16px; }
+.sidebar-nav .nav-link:hover { background: #1c1c1c; color: #fff; }
+.sidebar-nav .nav-link.active {
+    background: rgba(245,196,0,.12);
+    color: var(--crust-yellow);
+    border-left-color: var(--crust-yellow);
+    font-weight: 600;
+}
+.sidebar-nav .nav-link.active i { color: var(--crust-yellow); }
+
+.sidebar-footer { border-top: 1px solid #2a2a2a; padding: 10px 0; }
+.sidebar-footer .nav-link { color: #b5b5b5; }
+.sidebar-footer .nav-link:hover { color: #fff; }
+.sidebar-footer .text-danger { color: #ff6b6b !important; }
+
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.5);
+    z-index: 1035;
+}
+.sidebar-overlay.show { display: block; }
+
+/* ---------- Main content ---------- */
+.admin-content {
+    flex: 1;
+    margin-left: 260px;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    transition: margin .3s ease;
+}
+.admin-main { flex: 1; padding: 24px 28px; }
+.admin-footer {
+    padding: 14px 28px;
+    background: #fff;
+    border-top: 1px solid var(--crust-border);
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--crust-text-muted);
+}
+
+/* ---------- Navbar ---------- */
+.crust-navbar {
+    background: #fff;
+    border-bottom: 1px solid var(--crust-border);
+    padding: 12px 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+}
+.btn-menu {
+    background: transparent;
+    border: none;
+    font-size: 20px;
+    cursor: pointer;
+    color: var(--crust-black);
+    display: none;
+}
+.navbar-title { margin: 0; font-size: 20px; font-weight: 700; color: var(--crust-black); flex: 1; }
+.navbar-right { display: flex; align-items: center; gap: 14px; }
+
+.navbar-search {
+    display: flex;
+    align-items: center;
+    background: var(--crust-light-gray);
+    border-radius: 8px;
+    padding: 6px 12px;
+    gap: 8px;
+    min-width: 240px;
+}
+.navbar-search i { color: var(--crust-text-muted); }
+.navbar-search input { background: transparent; border: none; box-shadow: none; font-size: 13px; padding: 0; }
+.navbar-search input:focus { box-shadow: none; }
+
+.nav-icon-btn {
+    background: var(--crust-light-gray);
+    border: none;
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    cursor: pointer;
+    position: relative;
+    color: var(--crust-black);
+}
+.badge-dot {
+    position: absolute;
+    top: 8px; right: 8px;
+    width: 8px; height: 8px;
+    background: var(--crust-danger);
+    border-radius: 50%;
+    border: 2px solid #fff;
+}
+
+.nav-user {
+    background: transparent;
+    border: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 10px;
+    transition: background .15s ease;
+}
+.nav-user:hover { background: var(--crust-light-gray); }
+.nav-user-avatar {
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    background: var(--crust-yellow);
+    color: var(--crust-black);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700;
+}
+.nav-user-info { display: flex; flex-direction: column; text-align: left; line-height: 1.2; }
+.nav-user-name { font-size: 13px; font-weight: 600; color: var(--crust-black); }
+.nav-user-role { font-size: 11px; color: var(--crust-text-muted); text-transform: capitalize; }
+
+.notif-menu { min-width: 280px; padding: 8px 0; }
+.notif-menu .dropdown-item { padding: 10px 16px; font-size: 13px; }
+
+/* ---------- Dashboard charts ---------- */
+.chart-wrapper { position: relative; height: 280px; }
+.chart-wrapper-sm { position: relative; height: 200px; }
+
+/* ---------- Recent orders list ---------- */
+.recent-order-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--crust-border);
+}
+.recent-order-item:last-child { border-bottom: none; }
+.recent-order-item .info { flex: 1; min-width: 0; }
+.recent-order-item .order-no { font-weight: 600; color: var(--crust-black); font-size: 13px; }
+.recent-order-item .order-meta { font-size: 11px; color: var(--crust-text-muted); }
+
+/* ---------- Stat row for dashboard ---------- */
+.dashboard-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 24px; }
+
+/* ---------- Two-column grid ---------- */
+.grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; }
+.grid-2-even { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+
+/* ---------- Tabs ---------- */
+.crust-tabs { border-bottom: 2px solid var(--crust-border); margin-bottom: 20px; display: flex; gap: 4px; }
+.crust-tabs a {
+    padding: 10px 18px;
+    border: none;
+    background: transparent;
+    color: var(--crust-text-muted);
+    font-weight: 600;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    font-size: 13px;
+}
+.crust-tabs a.active { color: var(--crust-black); border-bottom-color: var(--crust-yellow); }
+.crust-tabs a:hover { color: var(--crust-black); }
+
+/* ---------- Filter bar ---------- */
+.filter-bar {
+    background: #fff;
+    border: 1px solid var(--crust-border);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    margin-bottom: 20px;
+}
+.filter-bar .form-group { display: flex; flex-direction: column; gap: 4px; }
+.filter-bar label { font-size: 11px; font-weight: 600; color: var(--crust-text-muted); text-transform: uppercase; }

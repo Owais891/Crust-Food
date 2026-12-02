@@ -1,0 +1,544 @@
+<?php
+/**
+ * CRUST FOOD - Create new order (POS-style).
+ */
+require_once __DIR__ . '/../../config/app.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../includes/functions.php';
+require_once __DIR__ . '/../../includes/auth_check.php';
+$required = 'orders.manage';
+require_once __DIR__ . '/../../includes/role_check.php';
+
+$pdo = db();
+
+/* ----------------------------------------------------------------
+ |  Handle POST
+ +----------------------------------------------------------------*/
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
+
+    $order_type   = $_POST['order_type'] ?? 'dine_in';
+    $table_id     = $_POST['table_id'] ?? null;
+    $customerName = trim($_POST['customer_name'] ?? '');
+    $customerPh   = trim($_POST['customer_phone'] ?? '');
+    $address      = trim($_POST['delivery_address'] ?? '');
+    $instructions = trim($_POST['special_instructions'] ?? '');
+    $discount     = (float)($_POST['discount'] ?? 0);
+    $discType     = ($_POST['discount_type'] ?? 'fixed') === 'percent' ? 'percent' : 'fixed';
+    $payMethod    = $_POST['payment_method'] ?? 'cash';
+    $foodIds      = $_POST['food_id'] ?? [];
+    $qtys         = $_POST['quantity'] ?? [];
+    $notes        = $_POST['item_notes'] ?? [];
+
+    // Validate order type
+    if (!array_key_exists($order_type, ORDER_TYPE_LABELS)) {
+        $order_type = 'dine_in';
+    }
+
+    // Validate payment method
+    if (!in_array($payMethod, PAYMENT_METHODS, true)) {
+        $payMethod = 'cash';
+    }
+
+    // Need at least one item with qty > 0
+    $cart = [];
+    if ($foodIds) {
+        foreach ($foodIds as $i => $fid) {
+            $qty = (int)($qtys[$i] ?? 0);
+            if ($fid && $qty > 0) {
+                $cart[] = [
+                    'food_id' => (int)$fid,
+                    'qty'     => $qty,
+                    'notes'   => trim($notes[$i] ?? ''),
+                ];
+            }
+        }
+    }
+
+    if (!$cart) {
+        set_flash('error', 'Please add at least one item to the order.');
+        redirect(BASE_URL . '/admin/orders/create.php');
+    }
+
+    // Validate table for dine-in
+    $tableId = null;
+    if ($order_type === 'dine_in' && $table_id) {
+        $tableId = (int)$table_id;
+    }
+
+    // Delivery address required for delivery
+    if ($order_type === 'delivery' && $address === '') {
+        set_flash('error', 'Delivery address is required for delivery orders.');
+        redirect(BASE_URL . '/admin/orders/create.php');
+    }
+
+    // Validate every food id is real
+    $idList = implode(',', array_fill(0, count($cart), '?'));
+    $checkStmt = $pdo->prepare("SELECT id, name, price FROM food_items WHERE id IN ($idList) AND is_available = 1");
+    $checkStmt->execute(array_column($cart, 'food_id'));
+    $foodMap = [];
+    foreach ($checkStmt->fetchAll() as $f) {
+        $foodMap[$f['id']] = $f;
+    }
+    if (count($foodMap) !== count(array_unique(array_column($cart, 'food_id')))) {
+        set_flash('error', 'One or more selected items are unavailable.');
+        redirect(BASE_URL . '/admin/orders/create.php');
+    }
+
+    /* Compute totals (server-side, authoritative) */
+    $subtotal = 0.0;
+    foreach ($cart as $c) {
+        $price = (float)$foodMap[$c['food_id']]['price'];
+        $subtotal += $price * $c['qty'];
+    }
+
+    // Discount: store the RAW user-input value (Rs amount or percent) in the
+    // discount column; discount_type tells us how to interpret it at view time.
+    if ($discType === 'percent') {
+        $discountValue  = min(100, max(0, $discount));
+        $discountAmount = round($subtotal * $discountValue / 100, 2);
+    } else {
+        $discountValue  = min($subtotal, max(0, $discount));
+        $discountAmount = $discountValue;
+    }
+
+    $taxable = $subtotal - $discountAmount;
+    $taxPct  = (float)setting('tax_percent', 0);
+    $tax     = round($taxable * $taxPct / 100, 2);
+
+    $deliveryCharge = 0.0;
+    if ($order_type === 'delivery') {
+        $deliveryCharge = (float)setting('delivery_charge', 0);
+    }
+
+    $total = $taxable + $tax + $deliveryCharge;
+
+    $orderNumber = generate_order_number();
+
+    /* Insert order */
+    try {
+        $pdo->beginTransaction();
+
+        $insOrder = $pdo->prepare(
+            "INSERT INTO orders
+                (order_number, customer_id, customer_name, customer_phone,
+                 order_type, table_id, delivery_address, delivery_charge,
+                 subtotal, discount, discount_type, tax, total,
+                 payment_method, payment_status, status, special_instructions,
+                 inventory_deducted, created_by, created_at)
+             VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', ?, 0, ?, NOW())"
+        );
+        $insOrder->execute([
+            $orderNumber,
+            $customerName !== '' ? $customerName : null,
+            $customerPh   !== '' ? $customerPh   : null,
+            $order_type,
+            $tableId,
+            $order_type === 'delivery' ? $address : null,
+            $deliveryCharge,
+            $subtotal,
+            $discountValue,
+            $discType,
+            $tax,
+            $total,
+            $payMethod,
+            $instructions !== '' ? $instructions : null,
+            $_SESSION['user_id'] ?? null,
+        ]);
+        $newOrderId = (int)$pdo->lastInsertId();
+
+        // Insert items
+        $insItem = $pdo->prepare(
+            "INSERT INTO order_items (order_id, food_id, food_name, price, quantity, subtotal, notes)
+             VALUES (?, ?, ?, ?, ?, ?, ?)"
+        );
+        foreach ($cart as $c) {
+            $price = (float)$foodMap[$c['food_id']]['price'];
+            $insItem->execute([
+                $newOrderId,
+                $c['food_id'],
+                $foodMap[$c['food_id']]['name'],
+                $price,
+                $c['qty'],
+                $price * $c['qty'],
+                $c['notes'] !== '' ? $c['notes'] : null,
+            ]);
+        }
+
+        // Initial status history
+        $pdo->prepare(
+            "INSERT INTO order_status_history (order_id, status, note, changed_by, created_at)
+             VALUES (?, 'pending', 'Order created', ?, NOW())"
+        )->execute([$newOrderId, $_SESSION['user_id'] ?? null]);
+
+        // Mark table occupied for dine-in
+        if ($tableId) {
+            $pdo->prepare("UPDATE tables SET status = 'occupied' WHERE id = ?")->execute([$tableId]);
+        }
+
+        $pdo->commit();
+    } catch (Exception $ex) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        set_flash('error', 'Failed to create order: ' . $ex->getMessage());
+        redirect(BASE_URL . '/admin/orders/create.php');
+    }
+
+    log_activity('create', 'orders', "Created order $orderNumber (total {$total})");
+    set_flash('success', "Order {$orderNumber} created successfully.");
+    redirect(BASE_URL . '/admin/orders/view.php?id=' . $newOrderId);
+}
+
+/* ----------------------------------------------------------------
+ |  Page data: categories + food items + tables
+ +----------------------------------------------------------------*/
+$categories = $pdo->query("SELECT * FROM categories WHERE status = 'active' ORDER BY sort_order, name")->fetchAll();
+$foods      = $pdo->query("SELECT id, category_id, name, description, price, image, is_available FROM food_items ORDER BY name")->fetchAll();
+$tables     = $pdo->query("SELECT * FROM tables WHERE status = 'available' ORDER BY table_number")->fetchAll();
+
+$taxPct         = (float)setting('tax_percent', 0);
+$deliveryCharge = (float)setting('delivery_charge', 0);
+
+$page_title = 'Create Order';
+$active     = 'orders';
+require __DIR__ . '/../../includes/header.php';
+?>
+
+<div class="page-header">
+    <div>
+        <h2><i class="fa-solid fa-cart-plus text-warning me-2"></i>Create Order</h2>
+        <p class="breadcrumb-mini"><a href="<?php echo BASE_URL; ?>/admin/orders/">Orders</a> &rsaquo; New</p>
+    </div>
+    <a href="<?php echo BASE_URL; ?>/admin/orders/" class="btn-outline-crust">
+        <i class="fa-solid fa-arrow-left"></i> Back
+    </a>
+</div>
+
+<form method="post" id="orderForm" action="<?php echo BASE_URL; ?>/admin/orders/create.php">
+    <?php echo csrf_field(); ?>
+    <div class="row g-3">
+        <!-- Left: food selector -->
+        <div class="col-lg-7">
+            <div class="crust-card">
+                <div class="card-header">
+                    <h5><i class="fa-solid fa-utensils text-warning me-2"></i>Select Items</h5>
+                </div>
+                <div class="card-body">
+                    <!-- Category tabs -->
+                    <div class="crust-tabs" id="catTabs">
+                        <a href="#" data-cat="0" class="active">All</a>
+                        <?php foreach ($categories as $c): ?>
+                            <a href="#" data-cat="<?php echo (int)$c['id']; ?>"><?php echo e($c['name']); ?></a>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <div class="row g-2" id="foodGrid">
+                        <?php foreach ($foods as $f): ?>
+                            <div class="col-md-6 col-xl-4 food-item" data-cat="<?php echo (int)$f['category_id']; ?>"
+                                 data-id="<?php echo (int)$f['id']; ?>"
+                                 data-name="<?php echo e($f['name']); ?>"
+                                 data-price="<?php echo (float)$f['price']; ?>">
+                                <div class="d-flex align-items-center gap-2 p-2 border rounded mb-2" style="height:100%;">
+                                    <?php if (!empty($f['image'])): ?>
+                                        <img src="<?php echo e($f['image']); ?>" class="food-thumb" alt="">
+                                    <?php else: ?>
+                                        <div class="food-thumb d-flex align-items-center justify-content-center bg-light">
+                                            <i class="fa-solid fa-burger text-muted"></i>
+                                        </div>
+                                    <?php endif; ?>
+                                    <div class="flex-grow-1 min-w-0">
+                                        <div class="fw-600 text-truncate" style="font-size:13px;"><?php echo e($f['name']); ?></div>
+                                        <div class="text-warning fw-700" style="font-size:13px;"><?php echo money($f['price']); ?></div>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-crust add-btn" <?php echo $f['is_available'] ? '' : 'disabled'; ?>>
+                                        <i class="fa-solid fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: cart + customer info -->
+        <div class="col-lg-5">
+            <div class="crust-card mb-3">
+                <div class="card-header">
+                    <h5><i class="fa-solid fa-receipt text-warning me-2"></i>Order Details</h5>
+                </div>
+                <div class="card-body">
+                    <!-- Order type -->
+                    <label class="form-label">Order Type <span class="required">*</span></label>
+                    <div class="btn-group w-100 mb-3" role="group">
+                        <?php foreach (ORDER_TYPE_LABELS as $key => $label): ?>
+                            <input type="radio" class="btn-check" name="order_type" id="ot_<?php echo e($key); ?>"
+                                   value="<?php echo e($key); ?>" <?php echo $key === 'dine_in' ? 'checked' : ''; ?>>
+                            <label class="btn btn-outline-dark" for="ot_<?php echo e($key); ?>"><?php echo e($label); ?></label>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <!-- Table select (dine-in only) -->
+                    <div class="mb-3" id="tableField" style="display:block;">
+                        <label class="form-label">Table</label>
+                        <select name="table_id" class="form-select" id="tableSelect">
+                            <option value="">Select a table</option>
+                            <?php foreach ($tables as $t): ?>
+                                <option value="<?php echo (int)$t['id']; ?>">
+                                    <?php echo e($t['table_number']); ?> (<?php echo e($t['location']); ?>, cap <?php echo (int)$t['capacity']; ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?php if (!$tables): ?>
+                            <small class="text-muted">No available tables right now.</small>
+                        <?php endif; ?>
+                    </div>
+
+                    <!-- Delivery address -->
+                    <div class="mb-3" id="deliveryField" style="display:none;">
+                        <label class="form-label">Delivery Address <span class="required">*</span></label>
+                        <textarea name="delivery_address" class="form-control" rows="2" placeholder="Full delivery address"></textarea>
+                    </div>
+
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <label class="form-label">Customer Name</label>
+                            <input type="text" name="customer_name" class="form-control" placeholder="Walk-in / name">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Customer Phone</label>
+                            <input type="text" name="customer_phone" class="form-control" placeholder="03xx-xxxxxxx">
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <label class="form-label">Special Instructions</label>
+                        <textarea name="special_instructions" class="form-control" rows="2" placeholder="e.g. less spicy, no onions"></textarea>
+                    </div>
+
+                    <hr>
+                    <!-- Discount -->
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-7">
+                            <label class="form-label">Discount</label>
+                            <input type="number" name="discount" id="discountInput" class="form-control" min="0" step="0.01" value="0">
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label">&nbsp;</label>
+                            <select name="discount_type" id="discountType" class="form-select">
+                                <option value="fixed">Fixed (Rs)</option>
+                                <option value="percent">Percent (%)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <label class="form-label">Payment Method</label>
+                        <select name="payment_method" class="form-select">
+                            <?php foreach (PAYMENT_METHODS as $m): ?>
+                                <option value="<?php echo e($m); ?>"><?php echo e(PAYMENT_METHOD_LABELS[$m]); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cart -->
+            <div class="crust-card mb-3">
+                <div class="card-header">
+                    <h5><i class="fa-solid fa-cart-shopping text-warning me-2"></i>Cart</h5>
+                    <span class="badge-status badge-secondary" id="cartCount">0 items</span>
+                </div>
+                <div class="card-body">
+                    <div id="cartList">
+                        <div class="empty-state" style="padding:20px;">
+                            <i class="fa-solid fa-basket-shopping"></i>
+                            <p class="mb-0">Click items on the left to add them.</p>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between"><span>Subtotal</span><span id="sumSubtotal">Rs 0</span></div>
+                    <div class="d-flex justify-content-between"><span>Discount</span><span id="sumDiscount">- Rs 0</span></div>
+                    <div class="d-flex justify-content-between"><span>Tax (<?php echo $taxPct; ?>%)</span><span id="sumTax">Rs 0</span></div>
+                    <div class="d-flex justify-content-between" id="sumDeliveryRow" style="display:none;">
+                        <span>Delivery Charge</span><span id="sumDelivery">Rs 0</span>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between fw-700 fs-5">
+                        <span>Total</span><span id="sumTotal" class="text-warning">Rs 0</span>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-crust w-100" id="submitBtn" disabled>
+                <i class="fa-solid fa-check"></i> Place Order
+            </button>
+        </div>
+    </div>
+</form>
+
+<script>
+const TAX_PCT        = <?php echo json_encode($taxPct); ?>;
+const DELIVERY_CHG   = <?php echo json_encode($deliveryCharge); ?>;
+const CURRENCY       = <?php echo json_encode(setting('currency_symbol', 'Rs ')); ?>;
+
+let cart = []; // {id, name, price, qty, notes}
+
+const cartList      = document.getElementById('cartList');
+const cartCount     = document.getElementById('cartCount');
+const sumSubtotal   = document.getElementById('sumSubtotal');
+const sumDiscount   = document.getElementById('sumDiscount');
+const sumTax        = document.getElementById('sumTax');
+const sumDelivery   = document.getElementById('sumDelivery');
+const sumDeliveryRow= document.getElementById('sumDeliveryRow');
+const sumTotal      = document.getElementById('sumTotal');
+const submitBtn     = document.getElementById('submitBtn');
+const orderForm     = document.getElementById('orderForm');
+
+// Category filter
+document.querySelectorAll('#catTabs a').forEach(a => {
+    a.addEventListener('click', e => {
+        e.preventDefault();
+        document.querySelectorAll('#catTabs a').forEach(x => x.classList.remove('active'));
+        a.classList.add('active');
+        const cat = a.dataset.cat;
+        document.querySelectorAll('.food-item').forEach(item => {
+            item.style.display = (cat === '0' || item.dataset.cat === cat) ? '' : 'none';
+        });
+    });
+});
+
+// Add to cart
+document.querySelectorAll('.add-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const wrapper = btn.closest('.food-item');
+        const id    = parseInt(wrapper.dataset.id);
+        const name  = wrapper.dataset.name;
+        const price = parseFloat(wrapper.dataset.price);
+        const found = cart.find(c => c.id === id);
+        if (found) {
+            found.qty++;
+        } else {
+            cart.push({id, name, price, qty: 1, notes: ''});
+        }
+        renderCart();
+    });
+});
+
+function renderCart() {
+    if (!cart.length) {
+        cartList.innerHTML = '<div class="empty-state" style="padding:20px;"><i class="fa-solid fa-basket-shopping"></i><p class="mb-0">Click items on the left to add them.</p></div>';
+        submitBtn.disabled = true;
+    } else {
+        submitBtn.disabled = false;
+        cartList.innerHTML = cart.map((c, i) => `
+            <div class="d-flex gap-2 align-items-center border-bottom pb-2 mb-2">
+                <div class="flex-grow-1">
+                    <div class="fw-600" style="font-size:13px;">${escapeHtml(c.name)}</div>
+                    <small class="text-muted">${CURRENCY}${c.price.toFixed(0)} x ${c.qty} = ${CURRENCY}${(c.price * c.qty).toFixed(0)}</small>
+                    <input type="text" class="form-control form-control-sm mt-1" placeholder="Notes (optional)" value="${escapeAttr(c.notes)}" data-idx="${i}" data-field="notes">
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-secondary qty-dec" data-idx="${i}">-</button>
+                    <input type="number" min="1" value="${c.qty}" class="form-control form-control-sm text-center" style="width:55px;" data-idx="${i}" data-field="qty">
+                    <button type="button" class="btn btn-sm btn-outline-secondary qty-inc" data-idx="${i}">+</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-item" data-idx="${i}"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+        `).join('');
+
+        cartList.querySelectorAll('.qty-inc').forEach(b => b.addEventListener('click', e => {
+            const i = parseInt(b.dataset.idx); cart[i].qty++; renderCart();
+        }));
+        cartList.querySelectorAll('.qty-dec').forEach(b => b.addEventListener('click', e => {
+            const i = parseInt(b.dataset.idx);
+            if (cart[i].qty > 1) { cart[i].qty--; renderCart(); }
+        }));
+        cartList.querySelectorAll('input[data-field="qty"]').forEach(inp => inp.addEventListener('change', e => {
+            const i = parseInt(inp.dataset.idx);
+            cart[i].qty = Math.max(1, parseInt(inp.value) || 1); renderCart();
+        }));
+        cartList.querySelectorAll('input[data-field="notes"]').forEach(inp => inp.addEventListener('input', e => {
+            const i = parseInt(inp.dataset.idx); cart[i].notes = inp.value;
+        }));
+        cartList.querySelectorAll('.remove-item').forEach(b => b.addEventListener('click', e => {
+            const i = parseInt(b.dataset.idx); cart.splice(i, 1); renderCart();
+        }));
+    }
+    updateTotals();
+}
+
+function updateTotals() {
+    let subtotal = 0;
+    cart.forEach(c => subtotal += c.price * c.qty);
+
+    const discType = document.getElementById('discountType').value;
+    let discountInput = parseFloat(document.getElementById('discountInput').value) || 0;
+    let discount = 0;
+    if (discType === 'percent') {
+        discount = subtotal * Math.min(100, Math.max(0, discountInput)) / 100;
+    } else {
+        discount = Math.min(subtotal, Math.max(0, discountInput));
+    }
+
+    const taxable  = subtotal - discount;
+    const tax      = taxable * (TAX_PCT / 100);
+
+    const orderType = document.querySelector('input[name="order_type"]:checked').value;
+    const delivery  = orderType === 'delivery' ? DELIVERY_CHG : 0;
+    sumDeliveryRow.style.display = orderType === 'delivery' ? 'flex' : 'none';
+
+    const total = taxable + tax + delivery;
+
+    cartCount.textContent     = cart.reduce((s, c) => s + c.qty, 0) + ' item' + (cart.reduce((s, c) => s + c.qty, 0) !== 1 ? 's' : '');
+    sumSubtotal.textContent   = CURRENCY + subtotal.toFixed(0);
+    sumDiscount.textContent   = '- ' + CURRENCY + discount.toFixed(0);
+    sumTax.textContent        = CURRENCY + tax.toFixed(0);
+    sumDelivery.textContent   = CURRENCY + delivery.toFixed(0);
+    sumTotal.textContent      = CURRENCY + total.toFixed(0);
+}
+
+// Order type change → toggle fields
+document.querySelectorAll('input[name="order_type"]').forEach(r => {
+    r.addEventListener('change', () => {
+        const t = r.value;
+        document.getElementById('tableField').style.display    = t === 'dine_in'  ? 'block' : 'none';
+        document.getElementById('deliveryField').style.display = t === 'delivery' ? 'block' : 'none';
+        updateTotals();
+    });
+});
+
+document.getElementById('discountInput').addEventListener('input', updateTotals);
+document.getElementById('discountType').addEventListener('change', updateTotals);
+
+// On submit, build the hidden fields from the JS cart
+orderForm.addEventListener('submit', e => {
+    if (!cart.length) {
+        e.preventDefault();
+        alert('Add at least one item first.');
+        return;
+    }
+    // Remove any prior hidden rows
+    orderForm.querySelectorAll('.cart-hidden').forEach(n => n.remove());
+
+    cart.forEach((c, i) => {
+        const f = document.createElement('input');
+        f.type = 'hidden'; f.name = 'food_id[]'; f.value = c.id; f.classList.add('cart-hidden');
+        orderForm.appendChild(f);
+
+        const q = document.createElement('input');
+        q.type = 'hidden'; q.name = 'quantity[]'; q.value = c.qty; q.classList.add('cart-hidden');
+        orderForm.appendChild(q);
+
+        const n = document.createElement('input');
+        n.type = 'hidden'; n.name = 'item_notes[]'; n.value = c.notes; n.classList.add('cart-hidden');
+        orderForm.appendChild(n);
+    });
+});
+
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function escapeAttr(s){return String(s).replace(/"/g,'&quot;');}
+</script>
+
+<?php require __DIR__ . '/../../includes/footer.php';
