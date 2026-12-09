@@ -57,33 +57,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="<?php echo ASSETS_URL; ?>/css/style.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/style.css'); ?>" rel="stylesheet">
-    <style>
-        body { background: var(--crust-black); font-family: var(--font); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
-        .login-wrapper { display: grid; grid-template-columns: 1fr 1fr; max-width: 1000px; width: 100%; background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
-        .login-left { background: linear-gradient(135deg, #1a1a1a 0%, #292929 100%); color: #fff; padding: 50px 40px; display: flex; flex-direction: column; justify-content: center; position: relative; overflow: hidden; }
-        .login-left:before { content: "\f805"; font-family: "Font Awesome 6 Free"; font-weight: 900; position: absolute; right: -40px; bottom: -40px; font-size: 280px; color: rgba(245,196,0,.08); }
-        .login-left .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; }
-        .login-left .brand-icon { width: 50px; height: 50px; background: var(--crust-primary); color: #fff; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
-        .login-left .brand-text { font-size: 26px; font-weight: 800; }
-        .login-left h2 { font-size: 28px; font-weight: 700; margin-bottom: 16px; }
-        .login-left p { color: #b5b5b5; font-size: 14px; line-height: 1.7; }
-        .login-left .features { list-style: none; padding: 0; margin: 30px 0 0; }
-        .login-left .features li { padding: 8px 0; color: #d5d5d5; font-size: 13px; display: flex; align-items: center; gap: 10px; }
-        .login-left .features i { color: var(--crust-highlight); }
-        .login-right { padding: 50px 45px; display: flex; flex-direction: column; justify-content: center; }
-        .login-right h3 { font-size: 24px; font-weight: 700; color: var(--crust-black); margin-bottom: 6px; }
-        .login-right .sub { color: var(--crust-text-muted); font-size: 13px; margin-bottom: 30px; }
-        .form-control-lg-crust { padding: 12px 16px; border-radius: 10px; border: 1px solid #e0e0e0; font-size: 14px; }
-        .form-control-lg-crust:focus { border-color: var(--crust-primary); box-shadow: 0 0 0 .2rem rgba(140,29,52,.18); }
-        .input-group-crust { position: relative; }
-        .input-group-crust .icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--crust-text-muted); z-index: 4; }
-        .input-group-crust input { padding-left: 42px; padding-right: 52px; }
-        .btn-login { background: var(--crust-primary); color: #fff; border: none; padding: 13px; border-radius: 10px; font-weight: 700; font-size: 15px; width: 100%; min-height: 48px; transition: all .2s ease; }
-        .btn-login:hover { background: var(--crust-primary-dark); color: #fff; }
-        @media (max-width: 768px) { .login-wrapper { grid-template-columns: 1fr; } .login-left { display: none; } }
-    </style>
 </head>
-<body>
+<body class="admin-login-page">
     <div class="login-wrapper">
         <div class="login-left">
             <div class="brand">

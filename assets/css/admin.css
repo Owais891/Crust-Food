@@ -6,14 +6,16 @@
 .kds-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .kds-card {
     background: #fff;
-    border-radius: 12px;
-    border-left: 5px solid var(--crust-yellow);
+    border: 1px solid var(--crust-border);
+    border-left: 4px solid var(--crust-primary);
+    border-radius: var(--radius);
     box-shadow: var(--shadow-sm);
     padding: 16px;
-    transition: all .2s ease;
+    transition: box-shadow var(--transition-normal), transform var(--transition-normal);
 }
-.kds-card.status-preparing { border-left-color: var(--crust-warning); background: #fffbeb; }
-.kds-card.status-ready     { border-left-color: var(--crust-success); background: #f0fdf4; }
+.kds-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+.kds-card.status-preparing { border-left-color: var(--crust-warning); background: #fffaf0; }
+.kds-card.status-ready     { border-left-color: var(--crust-success); background: #f2faf6; }
 .kds-card.status-confirmed { border-left-color: var(--crust-info); }
 .kds-card.status-pending   { border-left-color: var(--crust-text-muted); }
 .kds-card .kds-head {
@@ -33,12 +35,12 @@
 .tables-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
 .table-tile {
     background: #fff;
-    border-radius: 12px;
-    border: 2px solid var(--crust-border);
+    border-radius: var(--radius);
+    border: 1px solid var(--crust-border);
     padding: 18px;
     text-align: center;
     cursor: pointer;
-    transition: all .2s ease;
+    transition: border-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-normal);
 }
 .table-tile:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
 .table-tile.status-available { border-color: var(--crust-success); }
@@ -88,6 +90,7 @@
 }
 .switch input:checked + .slider { background: var(--crust-yellow); }
 .switch input:checked + .slider:before { transform: translateX(20px); }
+.switch input:focus-visible + .slider { outline: 3px solid var(--crust-secondary); outline-offset: 3px; }
 
 /* Inventory low stock highlight */
 tr.low-stock { background: #fff5f5 !important; }
@@ -96,7 +99,7 @@ tr.low-stock td:first-child { border-left: 3px solid var(--crust-danger); }
 /* Stock movement log color coding */
 .txn-purchase  { color: var(--crust-success); font-weight: 600; }
 .txn-usage      { color: var(--crust-danger); font-weight: 600; }
-.txn-damage     { color: var(--crust-warning); font-weight: 600; }
+.txn-damage     { color: var(--crust-accent-dark); font-weight: 600; }
 .txn-adjustment { color: var(--crust-info); font-weight: 600; }
 
 /* Order detail view */

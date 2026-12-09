@@ -71,38 +71,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $page_title = 'Register';
 require __DIR__ . '/header.php';
 ?>
-<style>
-    body { background:#f5f5f5; }
-    .auth-wrap { min-height:calc(100vh - 60px); display:flex; align-items:center; justify-content:center; padding:40px 0; }
-    .auth-card { display:grid; grid-template-columns:1fr 1.2fr; max-width:1100px; width:100%; background:#fff; border-radius:24px; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.18); }
-    .auth-left { background:linear-gradient(135deg,#1a1a1a 0%,#292929 100%); color:#fff; padding:50px 40px; display:flex; flex-direction:column; justify-content:center; position:relative; overflow:hidden; }
-    .auth-left:before { content:"\f234"; font-family:"Font Awesome 6 Free"; font-weight:900; position:absolute; right:-30px; bottom:-40px; font-size:260px; color:rgba(245,196,0,.08); }
-    .auth-left .brand { display:flex; align-items:center; gap:12px; margin-bottom:36px; }
-    .auth-left .brand-icon { width:50px; height:50px; background:var(--crust-primary); color:#fff; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:24px; }
-    .auth-left .brand-text { font-size:24px; font-weight:800; }
-    .auth-left h2 { font-size:26px; font-weight:700; margin-bottom:14px; line-height:1.3; }
-    .auth-left p { color:#b5b5b5; font-size:14px; line-height:1.7; }
-    .auth-left .features { list-style:none; padding:0; margin:28px 0 0; }
-    .auth-left .features li { padding:8px 0; color:#d5d5d5; font-size:13px; display:flex; align-items:center; gap:10px; }
-    .auth-left .features i { color:var(--crust-highlight); }
-    .auth-right { padding:50px 45px; }
-    .auth-right h3 { font-size:24px; font-weight:700; color:#111; margin-bottom:6px; }
-    .auth-right .sub { color:#8a8a8a; font-size:13px; margin-bottom:26px; }
-    .form-control-crust { padding:12px 16px; border-radius:10px; border:1px solid #e0e0e0; font-size:14px; }
-    .form-control-crust:focus { border-color:var(--crust-primary); box-shadow:0 0 0 .2rem rgba(140,29,52,.18); }
-    .btn-register { background:var(--crust-primary); color:#fff; border:none; padding:13px; border-radius:10px; font-weight:700; font-size:15px; width:100%; min-height:48px; transition:all .2s ease; }
-    .btn-register:hover { background:var(--crust-primary-dark); color:#fff; }
-    .password-field { position:relative; }
-    .password-field input { padding-right:52px; }
-    .password-toggle { position:absolute;right:5px;top:50%;transform:translateY(-50%);width:44px;height:44px;background:transparent;border:0;border-radius:8px;color:#555; }
-    .password-toggle:focus-visible { outline:3px solid var(--crust-primary);outline-offset:1px; }
-    @media (max-width:768px) {
-        .auth-card { grid-template-columns:1fr; }
-        .auth-left { display:none; }
-        .auth-right { padding:36px 24px; }
-    }
-</style>
-
 <div class="auth-wrap">
     <div class="auth-card">
         <div class="auth-left">
