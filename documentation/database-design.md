@@ -5,7 +5,7 @@
 - **Database name**: `crust_food_db`
 - **Engine**: InnoDB (transaction support, foreign keys)
 - **Charset**: `utf8mb4` (full Unicode/emoji support)
-- **Tables**: 30
+- **Tables**: 31
 
 ---
 
@@ -15,7 +15,9 @@
 roles ──< users
 roles ──< role_permissions >── permissions
 
-categories ──< food_items ──< recipes ──< recipe_ingredients >── inventory_items
+categories ──< food_items ──< food_item_sizes
+                    │
+                    ├──< recipes ──< recipe_ingredients >── inventory_items
                                                                     │
 inventory_categories ──< inventory_items ──< inventory_transactions
                                     
@@ -102,7 +104,18 @@ Food categories (Burgers, Pizza, etc.)
 | is_available | TINYINT(1) | |
 | is_featured | TINYINT(1) | |
 
-### 7. `customers`
+### 7. `food_item_sizes`
+Size-specific prices for products such as pizzas, pasta and fries.
+| Column | Type | Description |
+|--------|------|-------------|
+| id | INT UNSIGNED PK | |
+| food_id | FK → food_items | Cascades on product deletion |
+| size_name | VARCHAR(40) | Display label, e.g. `Large (13")` |
+| price | DECIMAL(10,2) | Server-authoritative price for this size |
+| is_available | TINYINT(1) | |
+| sort_order | INT | |
+
+### 8. `customers`
 Customer accounts for the public website.
 | Column | Type | Description |
 |--------|------|-------------|
@@ -114,7 +127,7 @@ Customer accounts for the public website.
 | address | TEXT | |
 | status | ENUM | active, inactive |
 
-### 8. `orders`
+### 9. `orders`
 | Column | Type | Description |
 |--------|------|-------------|
 | id | INT UNSIGNED PK | |
@@ -139,7 +152,7 @@ Customer accounts for the public website.
 | inventory_deducted | TINYINT(1) | Prevents double deduction |
 | created_by | INT UNSIGNED | User who created the order |
 
-### 9. `order_items`
+### 10. `order_items`
 | Column | Type | Description |
 |--------|------|-------------|
 | id | INT UNSIGNED PK | |
@@ -148,13 +161,14 @@ Customer accounts for the public website.
 | food_name | VARCHAR(150) | Denormalized |
 | price | DECIMAL(10,2) | Price at time of order |
 | quantity | INT | |
+| notes | VARCHAR(255) | Selected size or saved deal contents |
 | subtotal | DECIMAL(10,2) | price × quantity |
 | notes | VARCHAR(255) | Item-specific instructions |
 
-### 10. `order_status_history`
+### 11. `order_status_history`
 Audit trail of order status changes.
 
-### 11. `tables`
+### 12. `tables`
 Restaurant tables.
 | Column | Type | Description |
 |--------|------|-------------|
@@ -164,10 +178,10 @@ Restaurant tables.
 | location | VARCHAR(80) | |
 | status | ENUM | available, occupied, reserved, cleaning |
 
-### 12. `reservations`
+### 13. `reservations`
 Table reservations.
 
-### 13. `payments`
+### 14. `payments`
 | Column | Type | Description |
 |--------|------|-------------|
 | id | INT UNSIGNED PK | |
@@ -179,13 +193,13 @@ Table reservations.
 | reference | VARCHAR(150) | Transaction reference |
 | received_by | INT UNSIGNED | User who received payment |
 
-### 14. `payment_refunds`
+### 15. `payment_refunds`
 Refund records linked to payments.
 
-### 15. `inventory_categories`
+### 16. `inventory_categories`
 Two categories: **Frozen Items** and **Dough Ingredients**.
 
-### 16. `inventory_items`
+### 17. `inventory_items`
 | Column | Type | Description |
 |--------|------|-------------|
 | id | INT UNSIGNED PK | |
@@ -198,7 +212,7 @@ Two categories: **Frozen Items** and **Dough Ingredients**.
 | expiry_date | DATE | Nullable |
 | status | ENUM | active, inactive |
 
-### 17. `inventory_transactions`
+### 18. `inventory_transactions`
 Stock movement log.
 | Column | Type | Description |
 |--------|------|-------------|
@@ -211,7 +225,7 @@ Stock movement log.
 | note | VARCHAR(255) | |
 | created_by | INT UNSIGNED | |
 
-### 18. `recipes`
+### 19. `recipes`
 One recipe per food item.
 | Column | Type | Description |
 |--------|------|-------------|
@@ -219,7 +233,7 @@ One recipe per food item.
 | food_id | FK → food_items | Unique |
 | yield | DECIMAL(10,3) | Servings produced |
 
-### 19. `recipe_ingredients`
+### 20. `recipe_ingredients`
 | Column | Type | Description |
 |--------|------|-------------|
 | id | INT UNSIGNED PK | |
@@ -230,7 +244,7 @@ One recipe per food item.
 
 **Unique constraint**: (recipe_id, item_id) — prevents duplicate ingredients.
 
-### 20. `suppliers`
+### 21. `suppliers`
 | Column | Type | Description |
 |--------|------|-------------|
 | id | INT UNSIGNED PK | |
@@ -240,7 +254,7 @@ One recipe per food item.
 | outstanding | DECIMAL(12,2) | Amount owed to supplier |
 | status | ENUM | active, inactive |
 
-### 21. `purchases`
+### 22. `purchases`
 | Column | Type | Description |
 |--------|------|-------------|
 | id | INT UNSIGNED PK | |
@@ -250,10 +264,10 @@ One recipe per food item.
 | paid | DECIMAL(12,2) | |
 | status | ENUM | pending, received, cancelled |
 
-### 22. `purchase_items`
+### 23. `purchase_items`
 Line items of a purchase order.
 
-### 23. `employees`
+### 24. `employees`
 | Column | Type | Description |
 |--------|------|-------------|
 | id | INT UNSIGNED PK | |
@@ -265,7 +279,7 @@ Line items of a purchase order.
 | status | ENUM | active, inactive, terminated |
 | avatar | VARCHAR(255) | |
 
-### 24. `attendance`
+### 25. `attendance`
 | Column | Type | Description |
 |--------|------|-------------|
 | id | INT UNSIGNED PK | |
@@ -276,10 +290,10 @@ Line items of a purchase order.
 
 **Unique constraint**: (employee_id, date) — one record per employee per day.
 
-### 25. `expense_categories`
+### 26. `expense_categories`
 Rent, Electricity, Gas, Salaries, Maintenance, Transportation, Utilities, Other.
 
-### 26. `expenses`
+### 27. `expenses`
 | Column | Type | Description |
 |--------|------|-------------|
 | id | INT UNSIGNED PK | |
@@ -291,7 +305,7 @@ Rent, Electricity, Gas, Salaries, Maintenance, Transportation, Utilities, Other.
 | payment_method | VARCHAR(40) | |
 | receipt | VARCHAR(255) | Uploaded receipt file |
 
-### 27. `deliveries`
+### 28. `deliveries`
 | Column | Type | Description |
 |--------|------|-------------|
 | id | INT UNSIGNED PK | |
@@ -302,13 +316,13 @@ Rent, Electricity, Gas, Salaries, Maintenance, Transportation, Utilities, Other.
 | status | ENUM | waiting, assigned, picked_up, on_the_way, delivered, failed |
 | assigned_at, picked_up_at, delivered_at | DATETIME | |
 
-### 28. `delivery_assignments`
+### 29. `delivery_assignments`
 History log of delivery status changes.
 
-### 29. `settings`
+### 30. `settings`
 Key-value store for restaurant configuration.
 
-### 30. `activity_logs`
+### 31. `activity_logs`
 Audit trail of user actions.
 
 ---

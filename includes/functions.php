@@ -102,6 +102,73 @@ function money($amount)
     return $symbol . number_format((float)$amount, 0, '.', ',');
 }
 
+/** Parse a cart key into its food and optional size IDs. */
+function parse_cart_key($key)
+{
+    if (!preg_match('/^([1-9]\d*)(?::([1-9]\d*))?$/', (string)$key, $matches)) {
+        return [0, 0];
+    }
+    return [(int)$matches[1], isset($matches[2]) ? (int)$matches[2] : 0];
+}
+
+/** Load the active size and price options for one food item. */
+function food_size_options(PDO $pdo, $foodId)
+{
+    $stmt = $pdo->prepare('SELECT id, size_name, price FROM food_item_sizes
+                           WHERE food_id = ? AND is_available = 1
+                           ORDER BY sort_order, id');
+    $stmt->execute([(int)$foodId]);
+    return $stmt->fetchAll();
+}
+
+/** Identify bundled food photography that is shared across multiple menu items. */
+function is_bundled_food_image($filename)
+{
+    return in_array((string)$filename, [
+        'burger.jpg',
+        'chicken.jpg',
+        'fries.jpg',
+        'pasta.jpg',
+        'pizza.jpg',
+        'shawarma.jpg',
+    ], true);
+}
+
+/** Parse admin-entered size lines in "Name: price" format. */
+function parse_food_sizes($value, &$error = null)
+{
+    $sizes = [];
+    $seen = [];
+    foreach (preg_split('/\r\n|\r|\n/', trim((string)$value)) as $line) {
+        $line = trim($line);
+        if ($line === '') continue;
+        if (!preg_match('/^([^:]{1,40}):\s*(\d+(?:\.\d{1,2})?)$/D', $line, $matches)) {
+            $error = 'Sizes must use one "Name: price" entry per line.';
+            return [];
+        }
+        $name = trim($matches[1]);
+        $key = function_exists('mb_strtolower') ? mb_strtolower($name) : strtolower($name);
+        if ($name === '' || isset($seen[$key]) || count($sizes) >= 20) {
+            $error = 'Size names must be unique, and no more than 20 sizes may be added.';
+            return [];
+        }
+        $seen[$key] = true;
+        $sizes[] = ['name' => $name, 'price' => (float)$matches[2]];
+    }
+    return $sizes;
+}
+
+/** Replace all size options for a food item after its product row is saved. */
+function save_food_sizes(PDO $pdo, $foodId, array $sizes)
+{
+    $pdo->prepare('DELETE FROM food_item_sizes WHERE food_id = ?')->execute([(int)$foodId]);
+    $stmt = $pdo->prepare('INSERT INTO food_item_sizes (food_id, size_name, price, sort_order)
+                           VALUES (?, ?, ?, ?)');
+    foreach ($sizes as $index => $size) {
+        $stmt->execute([(int)$foodId, $size['name'], $size['price'], $index]);
+    }
+}
+
 /** Format a date for display. */
 function fmt_date($datetime, $format = 'd M, Y')
 {

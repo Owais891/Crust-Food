@@ -26,6 +26,7 @@ $form = [
     'is_available' => 1,
     'is_featured'  => 0,
     'image'        => '',
+    'sizes'        => '',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -38,6 +39,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form['prep_time']    = (int)($_POST['prep_time'] ?? 15);
     $form['is_available'] = isset($_POST['is_available']) ? 1 : 0;
     $form['is_featured']  = isset($_POST['is_featured'])  ? 1 : 0;
+    $form['sizes']        = trim($_POST['sizes'] ?? '');
+    $sizeError = null;
+    $sizes = parse_food_sizes($form['sizes'], $sizeError);
+    if ($sizeError) $errors[] = $sizeError;
 
     // ---- Validation ----
     if ($form['name'] === '') {
@@ -78,6 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         try {
+            $pdo->beginTransaction();
             $stmt = $pdo->prepare('INSERT INTO food_items
                                    (category_id, name, description, price, image, prep_time, is_available, is_featured, created_at, updated_at)
                                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())');
@@ -92,10 +98,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $form['is_featured'],
             ]);
             $newId = (int)$pdo->lastInsertId();
+            save_food_sizes($pdo, $newId, $sizes);
+            $pdo->commit();
             log_activity('Create Food Item', 'food-menu', 'Created food item: ' . $form['name'] . ' (ID #' . $newId . ')');
             set_flash('success', 'Food item "' . $form['name'] . '" added successfully.');
             redirect(BASE_URL . '/admin/food-menu/');
         } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
             $errors[] = 'Could not save food item. ' . $e->getMessage();
         }
     }
@@ -165,6 +174,13 @@ require __DIR__ . '/../../includes/header.php';
                         <label class="form-label">Description</label>
                         <textarea name="description" class="form-control" rows="3"
                                   placeholder="Ingredients or short description..."><?php echo e($form['description']); ?></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="food-sizes">Sizes and prices</label>
+                        <textarea id="food-sizes" name="sizes" class="form-control" rows="4"
+                                  placeholder="Small: 500&#10;Large: 700"><?php echo e($form['sizes']); ?></textarea>
+                        <small class="text-muted">Optional: one option per line as <code>Size: price</code>. Leave blank for a single price.</small>
                     </div>
 
                     <div class="row">

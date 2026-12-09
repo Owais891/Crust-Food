@@ -1,48 +1,65 @@
 <?php
 /**
- * CRUST FOOD - Customer Menu page.
- * Lists all available food items with category filter and search.
+ * CRUST FOOD - Customer menu and deals.
  */
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions.php';
 
 $pdo = db();
-
-/* ---- Filters from URL ---- */
 $catId = isset($_GET['cat']) ? (int)$_GET['cat'] : 0;
 $search = trim($_GET['q'] ?? '');
-
-/* ---- Categories for the filter bar ---- */
 $categories = $pdo->query("SELECT id, name FROM categories WHERE status = 'active' ORDER BY sort_order, name")->fetchAll();
 
-/* ---- Build the food query ---- */
 $sql = "SELECT f.*, c.name AS cat_name
         FROM food_items f
         JOIN categories c ON c.id = f.category_id
-        WHERE f.is_available = 1";
+        WHERE f.is_available = 1 AND c.status = 'active'";
 $params = [];
-
 if ($catId > 0) {
-    $sql .= " AND f.category_id = ?";
+    $sql .= ' AND f.category_id = ?';
     $params[] = $catId;
 }
 if ($search !== '') {
-    $sql .= " AND (f.name LIKE ? OR f.description LIKE ?)";
+    $sql .= ' AND (f.name LIKE ? OR f.description LIKE ?)';
     $params[] = '%' . $search . '%';
     $params[] = '%' . $search . '%';
 }
-$sql .= " ORDER BY c.sort_order, f.name";
-
+$sql .= ' ORDER BY c.sort_order, f.is_featured DESC, f.name';
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $foods = $stmt->fetchAll();
 
-/* ---- Current category label ---- */
-$currentCatName = 'All Items';
-if ($catId > 0) {
-    foreach ($categories as $c) {
-        if ((int)$c['id'] === $catId) { $currentCatName = $c['name']; break; }
+$sizesByFood = [];
+if ($foods) {
+    $foodIds = array_map(function ($food) { return (int)$food['id']; }, $foods);
+    $placeholders = implode(',', array_fill(0, count($foodIds), '?'));
+    $sizeStmt = $pdo->prepare("SELECT food_id, id, size_name, price
+                               FROM food_item_sizes
+                               WHERE is_available = 1 AND food_id IN ($placeholders)
+                               ORDER BY sort_order, id");
+    $sizeStmt->execute($foodIds);
+    foreach ($sizeStmt->fetchAll() as $size) {
+        $sizesByFood[(int)$size['food_id']][] = $size;
+    }
+}
+
+$dealCategoryNames = ['Regular Deals', 'Family Deals', 'Student Deals', 'Deals and Combos'];
+$dealGroups = [];
+$foodGroups = [];
+foreach ($foods as $food) {
+    if (in_array($food['cat_name'], $dealCategoryNames, true)) {
+        $dealGroups[$food['cat_name']][] = $food;
+    } else {
+        $foodGroups[$food['cat_name']][] = $food;
+    }
+}
+
+$currentCatName = 'All menu';
+foreach ($categories as $category) {
+    if ((int)$category['id'] === $catId) {
+        $currentCatName = $category['name'];
+        break;
     }
 }
 
@@ -51,105 +68,192 @@ $active_page = 'menu';
 require __DIR__ . '/header.php';
 ?>
 
-<!-- Page hero -->
-<section style="background:linear-gradient(135deg,#111 0%,#292929 100%);color:#fff;padding:40px 0;">
+<section class="menu-hero">
     <div class="container">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-            <div>
-                <h1 style="font-weight:900;font-size:34px;margin:0;">
-                    Our <span style="color:var(--crust-highlight);">Menu</span>
-                </h1>
-                <p style="color:#c5c5c5;margin:6px 0 0;">Browse, search and order your favorites in a few taps.</p>
-            </div>
-            <form method="GET" action="" class="d-flex" role="search" aria-label="Search menu" style="min-width:280px;max-width:420px;flex:1;">
-                <?php if ($catId): ?><input type="hidden" name="cat" value="<?php echo $catId; ?>"><?php endif; ?>
-                <div class="input-group">
-                    <label class="visually-hidden" for="menu-search">Search food items</label>
-                    <span class="input-group-text" style="background:#292929;border:none;color:var(--crust-highlight);" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i></span>
-                    <input type="search" id="menu-search" name="q" value="<?php echo e($search); ?>" class="form-control" placeholder="Search food items..." style="background:#292929;border:none;color:#fff;" autocomplete="off">
-                    <button type="submit" class="btn-crust"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Search</button>
-                </div>
-            </form>
+        <div class="menu-hero-copy">
+            <span class="menu-eyebrow"><i class="fa-solid fa-fire" aria-hidden="true"></i> Made fresh at CRUST HOUSE</span>
+            <h1>Good food.<br><span>Good company.</span></h1>
+            <p>Explore the menu, find your favourites, and order in a few taps.</p>
         </div>
+        <form method="get" action="<?php echo BASE_URL; ?>/customer/menu.php" class="menu-search" role="search">
+            <?php if ($catId): ?><input type="hidden" name="cat" value="<?php echo $catId; ?>"><?php endif; ?>
+            <label class="visually-hidden" for="menu-search">Search the menu</label>
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input id="menu-search" type="search" name="q" value="<?php echo e($search); ?>" placeholder="Search pizzas, burgers, deals..." autocomplete="off">
+            <button type="submit" class="btn-crust">Search</button>
+        </form>
     </div>
 </section>
 
-<!-- Category filter pills -->
-<section style="padding:24px 0;background:#fff;">
+<nav class="menu-category-nav" aria-label="Menu categories">
     <div class="container">
-        <div class="d-flex flex-wrap gap-2 justify-content-center">
-            <a href="<?php echo BASE_URL; ?>/customer/menu.php" class="btn btn-sm <?php echo $catId === 0 ? 'btn-crust' : 'btn-outline-crust'; ?> rounded-pill" style="padding:7px 18px;" <?php echo $catId === 0 ? 'aria-current="page"' : ''; ?>>
-                <i class="fa-solid fa-utensils me-1"></i> All Items
+        <a class="menu-category-link <?php echo $catId === 0 ? 'is-active' : ''; ?>" href="<?php echo BASE_URL; ?>/customer/menu.php">All items</a>
+        <?php foreach ($categories as $category): ?>
+            <a class="menu-category-link <?php echo $catId === (int)$category['id'] ? 'is-active' : ''; ?>"
+               href="<?php echo BASE_URL; ?>/customer/menu.php?cat=<?php echo (int)$category['id']; ?>">
+                <?php echo e($category['name']); ?>
             </a>
-            <?php foreach ($categories as $c): ?>
-                <a href="<?php echo BASE_URL; ?>/customer/menu.php?cat=<?php echo (int)$c['id']; ?>" class="btn btn-sm <?php echo $catId === (int)$c['id'] ? 'btn-crust' : 'btn-outline-crust'; ?> rounded-pill" style="padding:7px 18px;" <?php echo $catId === (int)$c['id'] ? 'aria-current="page"' : ''; ?>>
-                    <?php echo e($c['name']); ?>
-                </a>
-            <?php endforeach; ?>
+        <?php endforeach; ?>
+    </div>
+</nav>
+
+<?php if ($search !== ''): ?>
+    <div class="container menu-search-status" aria-live="polite">
+        Results for <strong><?php echo e($search); ?></strong> in <strong><?php echo e($currentCatName); ?></strong>
+        <a href="<?php echo BASE_URL; ?>/customer/menu.php<?php echo $catId ? '?cat=' . $catId : ''; ?>">Clear search</a>
+    </div>
+<?php endif; ?>
+
+<?php if ($dealGroups): ?>
+<section id="deals" class="menu-section menu-deals-section">
+    <div class="container">
+        <div class="menu-section-heading">
+            <div>
+                <span class="menu-eyebrow menu-eyebrow-dark">A little more for less</span>
+                <h2>House <span>deals</span></h2>
+                <p>Good food for solo cravings, family tables and student budgets.</p>
+            </div>
+            <span class="menu-section-count"><?php echo array_sum(array_map('count', $dealGroups)); ?> offers</span>
         </div>
 
-        <?php if ($search !== ''): ?>
-            <p class="text-center mt-3 mb-0" style="color:#777;">
-                Showing results for "<strong><?php echo e($search); ?></strong>" in <strong><?php echo e($currentCatName); ?></strong>
-                &middot; <a href="<?php echo BASE_URL; ?>/customer/menu.php<?php echo $catId ? '?cat='.$catId : ''; ?>" style="color:var(--crust-yellow-dark);">clear search</a>
-            </p>
-        <?php endif; ?>
+        <?php foreach ($dealGroups as $groupName => $groupFoods): ?>
+            <div class="deal-group">
+                <h3><?php echo e($groupName); ?></h3>
+                <div class="menu-grid menu-deal-grid">
+                    <?php foreach ($groupFoods as $food): ?>
+                        <?php
+                        $foodId = (int)$food['id'];
+                        $foodSizes = $sizesByFood[$foodId] ?? [];
+                        $shownPrice = $foodSizes ? (float)$foodSizes[0]['price'] : (float)$food['price'];
+                        $originalPrice = null;
+                        if (preg_match('/Poster original price Rs ([0-9,]+); deal price Rs ([0-9,]+)/', (string)$food['description'], $priceMatch)) {
+                            $originalPrice = (float)str_replace(',', '', $priceMatch[1]);
+                        }
+                        ?>
+                        <article class="menu-card menu-deal-card">
+                            <a class="menu-card-image" href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo $foodId; ?>">
+                                <?php if ($food['image']): ?>
+                                    <img src="<?php echo UPLOADS_URL . '/food/' . e($food['image']); ?>" alt="<?php echo e($food['name']); ?>" loading="lazy" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
+                                    <span class="menu-image-fallback" aria-hidden="true" style="display:none"><i class="fa-solid fa-utensils"></i></span>
+                                <?php else: ?>
+                                    <span class="menu-image-fallback" aria-hidden="true"><i class="fa-solid fa-utensils"></i></span>
+                                <?php endif; ?>
+                                <span class="menu-deal-badge"><i class="fa-solid fa-tag" aria-hidden="true"></i> <?php echo e($groupName); ?></span>
+                            </a>
+                            <div class="menu-card-body">
+                                <a class="menu-card-title" href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo $foodId; ?>"><?php echo e($food['name']); ?></a>
+                                <p class="menu-card-description"><?php echo e($food['description']); ?></p>
+                                <?php if ($foodSizes): ?>
+                                    <label class="visually-hidden" for="menu-size-<?php echo $foodId; ?>">Choose size for <?php echo e($food['name']); ?></label>
+                                    <select class="menu-size-select" id="menu-size-<?php echo $foodId; ?>"
+                                            onchange="document.getElementById('menu-price-<?php echo $foodId; ?>').textContent=this.options[this.selectedIndex].getAttribute('data-price-label')">
+                                        <?php foreach ($foodSizes as $index => $size): ?>
+                                            <option value="<?php echo (int)$size['id']; ?>"
+                                                    data-price-label="<?php echo e(money($size['price'])); ?>"
+                                                    <?php echo $index === 0 ? 'selected' : ''; ?>>
+                                                <?php echo e($size['size_name']); ?> · <?php echo e(money($size['price'])); ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                <?php endif; ?>
+                                <div class="menu-card-footer">
+                                    <div class="menu-card-prices">
+                                        <?php if ($originalPrice !== null): ?><del class="menu-original-price"><?php echo e(money($originalPrice)); ?></del><?php endif; ?>
+                                        <strong id="menu-price-<?php echo $foodId; ?>" aria-live="polite" aria-atomic="true"><?php echo money($shownPrice); ?></strong>
+                                    </div>
+                                    <button type="button" class="btn-crust menu-add-button"
+                                            onclick="crustAddToCart(<?php echo $foodId; ?>,1,this<?php echo $foodSizes ? ',document.getElementById(\'menu-size-' . $foodId . '\').value' : ''; ?>)"
+                                            aria-label="Add <?php echo e($food['name']); ?> to cart">
+                                        <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Add deal</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        <?php endforeach; ?>
     </div>
 </section>
+<?php endif; ?>
 
-<!-- Food grid -->
-<section style="padding:30px 0;background:var(--crust-light-gray);">
+<section class="menu-section menu-products-section" id="food-menu">
     <div class="container">
-        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-            <h2 style="font-weight:800;margin:0;font-size:22px;" aria-live="polite"><?php echo e($currentCatName); ?>
-                <span style="color:#999;font-weight:500;font-size:14px;">&middot; <?php echo count($foods); ?> item<?php echo count($foods) !== 1 ? 's' : ''; ?> found</span>
-            </h2>
+        <div class="menu-section-heading">
+            <div>
+                <span class="menu-eyebrow menu-eyebrow-dark">The CRUST HOUSE menu</span>
+                <h2><?php echo e($currentCatName); ?> <span>favourites</span></h2>
+                <p>Choose your dish and size, then add it straight to your cart.</p>
+            </div>
+            <span class="menu-section-count"><?php echo count($foods); ?> items</span>
         </div>
 
         <?php if (!$foods): ?>
-            <div class="crust-card">
-                <div class="empty-state">
-                    <i class="fa-solid fa-utensils"></i>
-                    <h5>No items found</h5>
-                    <p>Try a different category or search keyword.</p>
-                    <a href="<?php echo BASE_URL; ?>/customer/menu.php" class="btn-crust mt-2"><i class="fa-solid fa-rotate-left"></i> Reset Filters</a>
-                </div>
+            <div class="menu-empty-state">
+                <i class="fa-solid fa-utensils" aria-hidden="true"></i>
+                <h3>No matching items</h3>
+                <p>Try another category or clear your search.</p>
+                <a class="btn-crust" href="<?php echo BASE_URL; ?>/customer/menu.php">Browse all items</a>
             </div>
+        <?php elseif (!$foodGroups): ?>
+            <p class="menu-filter-note">Showing deals above. Choose a food category to see individual dishes.</p>
         <?php else: ?>
-            <div class="row g-4">
-                <?php foreach ($foods as $f): ?>
-                    <div class="col-sm-6 col-lg-3">
-                        <div class="food-card" style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.06);transition:all .2s;height:100%;display:flex;flex-direction:column;">
-                            <a href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo (int)$f['id']; ?>" style="text-decoration:none;color:inherit;display:block;">
-                                <div style="height:180px;background:linear-gradient(135deg,#f5f5f5,#e8e8e8);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;">
-                                    <?php if (!empty($f['image'])): ?>
-                                        <img src="<?php echo UPLOADS_URL.'/food/'.e($f['image']); ?>" alt="<?php echo e($f['name']); ?>" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-                                        <div style="display:none;width:100%;height:100%;align-items:center;justify-content:center;">
-                                            <i class="fa-solid fa-burger" style="font-size:64px;color:var(--crust-yellow);"></i>
-                                        </div>
-                                    <?php else: ?>
-                                        <i class="fa-solid fa-burger" style="font-size:64px;color:var(--crust-yellow);"></i>
-                                    <?php endif; ?>
-                                    <?php if ($f['is_featured']): ?>
-                                        <span style="position:absolute;top:10px;left:10px;background:var(--crust-primary);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;"><i class="fa-solid fa-star" aria-hidden="true"></i> Featured</span>
-                                    <?php endif; ?>
-                                </div>
-                            </a>
-                            <div style="padding:16px;flex:1;display:flex;flex-direction:column;">
-                                <small style="color:#999;font-size:11px;text-transform:uppercase;font-weight:600;"><?php echo e($f['cat_name']); ?></small>
-                                <a href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo (int)$f['id']; ?>" style="text-decoration:none;color:#111;">
-                                    <h5 style="font-weight:700;margin:4px 0;font-size:16px;"><?php echo e($f['name']); ?></h5>
-                                </a>
-                                <p style="color:#777;font-size:12px;margin-bottom:12px;flex:1;"><?php echo e($f['description']); ?></p>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span style="font-weight:800;color:#111;font-size:18px;"><?php echo money($f['price']); ?></span>
-                                    <button type="button" onclick="crustAddToCart(<?php echo (int)$f['id']; ?>,1,this)" class="btn-crust" style="padding:7px 14px;font-size:13px;" aria-label="Add <?php echo e($f['name']); ?> to cart"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add</button>
-                                </div>
-                            </div>
-                        </div>
+            <?php foreach ($foodGroups as $groupName => $groupFoods): ?>
+                <div class="menu-product-group">
+                    <div class="menu-group-heading">
+                        <h3><?php echo e($groupName); ?></h3>
+                        <span><?php echo count($groupFoods); ?> items</span>
                     </div>
-                <?php endforeach; ?>
-            </div>
+                    <div class="menu-grid">
+                        <?php foreach ($groupFoods as $food): ?>
+                            <?php
+                            $foodId = (int)$food['id'];
+                            $foodSizes = $sizesByFood[$foodId] ?? [];
+                            $shownPrice = $foodSizes ? (float)$foodSizes[0]['price'] : (float)$food['price'];
+                            ?>
+                            <article class="menu-card">
+                                <a class="menu-card-image" href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo $foodId; ?>">
+                                    <?php if ($food['image']): ?>
+                                        <img src="<?php echo UPLOADS_URL . '/food/' . e($food['image']); ?>" alt="<?php echo e($food['name']); ?>" loading="lazy" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
+                                        <span class="menu-image-fallback" aria-hidden="true" style="display:none"><i class="fa-solid fa-utensils"></i></span>
+                                    <?php else: ?>
+                                        <span class="menu-image-fallback" aria-hidden="true"><i class="fa-solid fa-utensils"></i></span>
+                                    <?php endif; ?>
+                                    <?php if ($food['is_featured']): ?><span class="menu-featured-badge"><i class="fa-solid fa-star" aria-hidden="true"></i> Popular</span><?php endif; ?>
+                                </a>
+                                <div class="menu-card-body">
+                                    <span class="menu-card-category"><?php echo e($groupName); ?></span>
+                                    <a class="menu-card-title" href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo $foodId; ?>"><?php echo e($food['name']); ?></a>
+                                    <p class="menu-card-description"><?php echo e($food['description']); ?></p>
+                                    <?php if ($foodSizes): ?>
+                                        <label class="visually-hidden" for="menu-size-<?php echo $foodId; ?>">Choose size for <?php echo e($food['name']); ?></label>
+                                        <select class="menu-size-select" id="menu-size-<?php echo $foodId; ?>"
+                                                onchange="document.getElementById('menu-price-<?php echo $foodId; ?>').textContent=this.options[this.selectedIndex].getAttribute('data-price-label')">
+                                            <?php foreach ($foodSizes as $index => $size): ?>
+                                                <option value="<?php echo (int)$size['id']; ?>"
+                                                        data-price-label="<?php echo e(money($size['price'])); ?>"
+                                                        <?php echo $index === 0 ? 'selected' : ''; ?>>
+                                                    <?php echo e($size['size_name']); ?> · <?php echo e(money($size['price'])); ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    <?php endif; ?>
+                                    <div class="menu-card-footer">
+                                        <div class="menu-card-prices">
+                                            <strong id="menu-price-<?php echo $foodId; ?>" aria-live="polite" aria-atomic="true"><?php echo money($shownPrice); ?></strong>
+                                        </div>
+                                        <button type="button" class="btn-crust menu-add-button"
+                                                onclick="crustAddToCart(<?php echo $foodId; ?>,1,this<?php echo $foodSizes ? ',document.getElementById(\'menu-size-' . $foodId . '\').value' : ''; ?>)"
+                                                aria-label="Add <?php echo e($food['name']); ?> to cart">
+                                            <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Add</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </article>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endforeach; ?>
         <?php endif; ?>
     </div>
 </section>

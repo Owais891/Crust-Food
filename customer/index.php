@@ -17,13 +17,32 @@ $bestsellers = db()->query("SELECT f.*, c.name AS cat_name, SUM(oi.quantity) AS 
                             FROM food_items f
                             JOIN categories c ON c.id = f.category_id
                             JOIN order_items oi ON oi.food_id = f.id
+                            WHERE f.is_available = 1 AND c.status = 'active'
                             GROUP BY f.id ORDER BY sold DESC LIMIT 4")->fetchAll();
 
 // Categories
 $categories = db()->query("SELECT * FROM categories WHERE status = 'active' ORDER BY sort_order")->fetchAll();
 
 // Deals
-$deals = db()->query("SELECT * FROM food_items WHERE category_id = 8 AND is_available = 1 ORDER BY price LIMIT 3")->fetchAll();
+$deals = db()->query("SELECT f.* FROM food_items f
+                      JOIN categories c ON c.id = f.category_id
+                      WHERE c.name IN ('Regular Deals','Family Deals','Student Deals')
+                        AND c.status = 'active' AND f.is_available = 1
+                      ORDER BY c.sort_order, f.price LIMIT 3")->fetchAll();
+
+$homeFoodIds = array_values(array_unique(array_map('intval', array_column(array_merge($featured, $bestsellers), 'id'))));
+$homeSizesByFood = [];
+if ($homeFoodIds) {
+    $placeholders = implode(',', array_fill(0, count($homeFoodIds), '?'));
+    $sizeStmt = db()->prepare("SELECT food_id, id, size_name, price
+                               FROM food_item_sizes
+                               WHERE is_available = 1 AND food_id IN ($placeholders)
+                               ORDER BY sort_order, id");
+    $sizeStmt->execute($homeFoodIds);
+    foreach ($sizeStmt->fetchAll() as $size) {
+        $homeSizesByFood[(int)$size['food_id']][] = $size;
+    }
+}
 
 $page_title = 'Home';
 $active_page = 'home';
@@ -57,7 +76,7 @@ require __DIR__ . '/header.php';
                     <a href="<?php echo BASE_URL; ?>/customer/menu.php" class="btn-crust" style="padding:14px 30px;font-size:15px;">
                         <i class="fa-solid fa-burger"></i> Order Now
                     </a>
-                    <a href="<?php echo BASE_URL; ?>/customer/menu.php?cat=8" class="btn-outline-crust" style="padding:12px 28px;font-size:15px;border-color:var(--crust-highlight);color:var(--crust-highlight);">
+                    <a href="<?php echo BASE_URL; ?>/customer/menu.php#deals" class="btn-outline-crust" style="padding:12px 28px;font-size:15px;border-color:var(--crust-highlight);color:var(--crust-highlight);">
                         View Deals <i class="fa-solid fa-arrow-right"></i>
                     </a>
                 </div>
@@ -95,8 +114,18 @@ require __DIR__ . '/header.php';
                         <div class="category-card" style="background:var(--crust-light-gray);border-radius:16px;padding:24px 12px;text-align:center;transition:all .2s;border:2px solid transparent;">
                             <div style="width:64px;height:64px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:28px;color:var(--crust-yellow-dark);">
                                 <?php
-                                $icons = [1=>'fa-burger',2=>'fa-pizza-slice',3=>'fa-drumstick-bite',4=>'fa-drumstick-bite',5=>'fa-bacon',6=>'fa-cookie-bite',7=>'fa-mug-hot',8=>'fa-tags'];
-                                $ic = $icons[$cat['id']] ?? 'fa-utensils';
+                                $icons = [
+                                    'Burgers' => 'fa-burger',
+                                    'Pizza' => 'fa-pizza-slice',
+                                    'Pasta' => 'fa-bowl-food',
+                                    'Shawarma' => 'fa-bread-slice',
+                                    'Chicken' => 'fa-drumstick-bite',
+                                    'Fries' => 'fa-bacon',
+                                    'Regular Deals' => 'fa-tags',
+                                    'Family Deals' => 'fa-people-group',
+                                    'Student Deals' => 'fa-graduation-cap',
+                                ];
+                                $ic = $icons[$cat['name']] ?? 'fa-utensils';
                                 ?>
                                 <i class="fa-solid <?php echo $ic; ?>"></i>
                             </div>
@@ -140,8 +169,12 @@ require __DIR__ . '/header.php';
                             <h5 style="font-weight:700;margin:4px 0;font-size:16px;"><?php echo e($f['name']); ?></h5>
                             <p style="color:#777;font-size:12px;margin-bottom:12px;height:32px;overflow:hidden;"><?php echo e($f['description']); ?></p>
                             <div class="d-flex justify-content-between align-items-center">
-                                <span style="font-weight:800;color:#111;font-size:18px;"><?php echo money($f['price']); ?></span>
-                                <button type="button" onclick="crustAddToCart(<?php echo (int)$f['id']; ?>,1,this)" class="btn-crust" style="padding:7px 14px;font-size:13px;" aria-label="Add <?php echo e($f['name']); ?> to cart"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add</button>
+                                <span style="font-weight:800;color:#111;font-size:18px;"><?php echo money($homeSizesByFood[(int)$f['id']][0]['price'] ?? $f['price']); ?></span>
+                                <?php if (!empty($homeSizesByFood[(int)$f['id']])): ?>
+                                    <a href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo (int)$f['id']; ?>" class="btn-crust" style="padding:7px 14px;font-size:13px;">Choose size</a>
+                                <?php else: ?>
+                                    <button type="button" onclick="crustAddToCart(<?php echo (int)$f['id']; ?>,1,this)" class="btn-crust" style="padding:7px 14px;font-size:13px;" aria-label="Add <?php echo e($f['name']); ?> to cart"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add</button>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>
@@ -161,7 +194,7 @@ require __DIR__ . '/header.php';
                     <span style="background:var(--crust-primary);color:#fff;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:700;">SPECIAL OFFERS</span>
                     <h2 style="color:#fff;font-weight:900;font-size:36px;margin:14px 0 10px;">Save Big With Our<br><span style="color:var(--crust-highlight);">Combo Deals</span></h2>
                     <p style="color:#bbb;margin-bottom:20px;">Perfect for sharing with family and friends. More food, less price!</p>
-                    <a href="<?php echo BASE_URL; ?>/customer/menu.php?cat=8" class="btn-crust" style="padding:12px 28px;">Browse All Deals <i class="fa-solid fa-arrow-right"></i></a>
+                    <a href="<?php echo BASE_URL; ?>/customer/menu.php#deals" class="btn-crust" style="padding:12px 28px;">Browse All Deals <i class="fa-solid fa-arrow-right"></i></a>
                 </div>
                 <div class="col-md-5 d-none d-md-block">
                     <?php if ($deals): $d = $deals[0]; ?>
@@ -203,8 +236,12 @@ require __DIR__ . '/header.php';
                         <div style="padding:16px;">
                             <h5 style="font-weight:700;margin:0 0 6px;font-size:16px;"><?php echo e($f['name']); ?></h5>
                             <div class="d-flex justify-content-between align-items-center">
-                                <span style="font-weight:800;color:#111;font-size:18px;"><?php echo money($f['price']); ?></span>
-                                <button type="button" onclick="crustAddToCart(<?php echo (int)$f['id']; ?>,1,this)" class="btn-crust" style="padding:7px 14px;font-size:13px;" aria-label="Add <?php echo e($f['name']); ?> to cart"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+                                <span style="font-weight:800;color:#111;font-size:18px;"><?php echo money($homeSizesByFood[(int)$f['id']][0]['price'] ?? $f['price']); ?></span>
+                                <?php if (!empty($homeSizesByFood[(int)$f['id']])): ?>
+                                    <a href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo (int)$f['id']; ?>" class="btn-crust" style="padding:7px 14px;font-size:13px;" aria-label="Choose a size for <?php echo e($f['name']); ?>">Choose size</a>
+                                <?php else: ?>
+                                    <button type="button" onclick="crustAddToCart(<?php echo (int)$f['id']; ?>,1,this)" class="btn-crust" style="padding:7px 14px;font-size:13px;" aria-label="Add <?php echo e($f['name']); ?> to cart"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>

@@ -149,7 +149,7 @@ function crustFetch(url, options) {
 }
 
 /* ---------- Cart helpers (customer site) ---------- */
-function crustAddToCart(foodId, qty, button) {
+function crustAddToCart(foodId, qty, button, sizeId) {
     qty = qty || 1;
     if (button && button.disabled) return;
     if (button) {
@@ -159,7 +159,7 @@ function crustAddToCart(foodId, qty, button) {
     fetch(BASE_URL + '/api/menu/add_to_cart.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'food_id=' + foodId + '&qty=' + qty + '&csrf_token=' + (window.CSRF_TOKEN || '')
+        body: 'food_id=' + foodId + '&size_id=' + (sizeId || '') + '&qty=' + qty + '&csrf_token=' + (window.CSRF_TOKEN || '')
     }).then(function (r) { return r.json(); })
       .then(function (d) {
           if (d.success) {

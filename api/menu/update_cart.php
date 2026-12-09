@@ -12,23 +12,26 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 csrf_verify();
 
-$foodId = (int)($_POST['food_id'] ?? 0);
+$cartKey = (string)($_POST['cart_key'] ?? ($_POST['food_id'] ?? ''));
 $action = $_POST['action'] ?? 'set'; // set, inc, dec, remove
 $qty    = (int)($_POST['qty'] ?? 0);
 
-if (!$foodId) json_response(['success' => false, 'message' => 'Invalid item']);
+list($foodId) = parse_cart_key($cartKey);
+if (!isset($_SESSION['cart']) || !$foodId || !isset($_SESSION['cart'][$cartKey])) {
+    json_response(['success' => false, 'message' => 'Invalid cart item']);
+}
 
 if (!isset($_SESSION['cart'])) $_SESSION['cart'] = [];
 
 if ($action === 'remove' || ($action === 'set' && $qty <= 0)) {
-    unset($_SESSION['cart'][$foodId]);
+    unset($_SESSION['cart'][$cartKey]);
 } elseif ($action === 'set') {
-    $_SESSION['cart'][$foodId] = max(1, $qty);
+    $_SESSION['cart'][$cartKey] = min(99, max(1, $qty));
 } elseif ($action === 'inc') {
-    $_SESSION['cart'][$foodId] = ($_SESSION['cart'][$foodId] ?? 0) + 1;
+    $_SESSION['cart'][$cartKey] = min(99, (int)$_SESSION['cart'][$cartKey] + 1);
 } elseif ($action === 'dec') {
-    $_SESSION['cart'][$foodId] = max(0, ($_SESSION['cart'][$foodId] ?? 0) - 1);
-    if ($_SESSION['cart'][$foodId] === 0) unset($_SESSION['cart'][$foodId]);
+    $_SESSION['cart'][$cartKey] = max(0, (int)$_SESSION['cart'][$cartKey] - 1);
+    if ($_SESSION['cart'][$cartKey] === 0) unset($_SESSION['cart'][$cartKey]);
 }
 
 json_response(['success' => true, 'count' => array_sum($_SESSION['cart'] ?? [])]);

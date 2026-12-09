@@ -33,22 +33,56 @@ $customer = current_customer();
 function checkout_load_cart(PDO $pdo): array
 {
     if (empty($_SESSION['cart'])) return [];
-    $ids = array_keys($_SESSION['cart']);
-    $place = implode(',', array_fill(0, count($ids), '?'));
-    $stmt = $pdo->prepare("SELECT id, name, price FROM food_items WHERE id IN ($place) AND is_available = 1");
-    $stmt->execute(array_map('intval', $ids));
-    $rows = $stmt->fetchAll();
     $items = [];
-    foreach ($rows as $r) {
-        $qty = (int)($_SESSION['cart'][$r['id']] ?? 0);
-        if ($qty <= 0) continue;
+    $removedUnavailable = false;
+    foreach ($_SESSION['cart'] as $cartKey => $storedQty) {
+        list($foodId, $sizeId) = parse_cart_key($cartKey);
+        $qty = min(99, max(0, (int)$storedQty));
+        if ($foodId <= 0 || $qty <= 0) {
+            unset($_SESSION['cart'][$cartKey]);
+            $removedUnavailable = true;
+            continue;
+        }
+        $stmt = $pdo->prepare("SELECT f.id, f.name, f.price, f.description, c.name AS category_name,
+                                      s.size_name, s.price AS size_price
+                               FROM food_items f
+                               JOIN categories c ON c.id = f.category_id
+                               LEFT JOIN food_item_sizes s
+                                 ON s.id = ? AND s.food_id = f.id AND s.is_available = 1
+                               WHERE f.id = ? AND f.is_available = 1 AND c.status = 'active'");
+        $stmt->execute([$sizeId ?: null, $foodId]);
+        $row = $stmt->fetch();
+        if (!$row || ($sizeId > 0 && $row['size_name'] === null)) {
+            unset($_SESSION['cart'][$cartKey]);
+            $removedUnavailable = true;
+            continue;
+        }
+        if ($sizeId === 0) {
+            $sizeCheck = $pdo->prepare('SELECT 1 FROM food_item_sizes WHERE food_id = ? AND is_available = 1 LIMIT 1');
+            $sizeCheck->execute([$foodId]);
+            if ($sizeCheck->fetch()) {
+                unset($_SESSION['cart'][$cartKey]);
+                $removedUnavailable = true;
+                continue;
+            }
+        }
+        $price = $sizeId > 0 ? (float)$row['size_price'] : (float)$row['price'];
+        $notes = [];
+        if ($row['size_name'] !== null) $notes[] = 'Size: ' . $row['size_name'];
+        if (in_array($row['category_name'], ['Regular Deals', 'Family Deals', 'Student Deals', 'Deals and Combos'], true)) {
+            $notes[] = 'Deal contents: ' . $row['description'];
+        }
         $items[] = [
-            'id'       => (int)$r['id'],
-            'name'     => $r['name'],
-            'price'    => (float)$r['price'],
+            'id'       => (int)$row['id'],
+            'name'     => $row['name'],
+            'price'    => $price,
             'qty'      => $qty,
-            'subtotal' => (float)$r['price'] * $qty,
+            'subtotal' => $price * $qty,
+            'notes'    => $notes ? implode(' | ', $notes) : null,
         ];
+    }
+    if ($removedUnavailable) {
+        set_flash('error', 'Unavailable or invalid items were removed from your cart. Please review your order.');
     }
     return $items;
 }
@@ -167,8 +201,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         /* Insert order items */
         $insItem = $pdo->prepare(
-            "INSERT INTO order_items (order_id, food_id, food_name, price, quantity, subtotal)
-             VALUES (?, ?, ?, ?, ?, ?)"
+            "INSERT INTO order_items (order_id, food_id, food_name, price, quantity, subtotal, notes)
+             VALUES (?, ?, ?, ?, ?, ?, ?)"
         );
         foreach ($cartItems as $it) {
             $insItem->execute([
@@ -178,6 +212,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $it['price'],
                 $it['qty'],
                 $it['subtotal'],
+                $it['notes'],
             ]);
         }
 
@@ -372,6 +407,7 @@ require __DIR__ . '/header.php';
                                         <div>
                                             <div style="font-weight:600;font-size:13px;color:#111;"><?php echo e($it['name']); ?></div>
                                             <small style="color:#999;"><?php echo $it['qty']; ?> x <?php echo money($it['price']); ?></small>
+                                            <?php if ($it['notes']): ?><div style="color:#675e60;font-size:11px;margin-top:3px;"><?php echo e($it['notes']); ?></div><?php endif; ?>
                                         </div>
                                         <div style="font-weight:700;color:#111;"><?php echo money($it['subtotal']); ?></div>
                                     </div>

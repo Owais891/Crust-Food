@@ -32,6 +32,9 @@ $form = [
     'is_available' => (int)$item['is_available'],
     'is_featured'  => (int)$item['is_featured'],
     'image'        => $item['image'] ?? '',
+    'sizes'        => implode("\n", array_map(function ($size) {
+        return $size['size_name'] . ': ' . number_format((float)$size['price'], 2, '.', '');
+    }, food_size_options($pdo, $id))),
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -44,6 +47,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form['prep_time']    = (int)($_POST['prep_time'] ?? 15);
     $form['is_available'] = isset($_POST['is_available']) ? 1 : 0;
     $form['is_featured']  = isset($_POST['is_featured'])  ? 1 : 0;
+    $form['sizes']        = trim($_POST['sizes'] ?? '');
+    $sizeError = null;
+    $sizes = parse_food_sizes($form['sizes'], $sizeError);
+    if ($sizeError) $errors[] = $sizeError;
 
     // ---- Validation ----
     if ($form['name'] === '') {
@@ -78,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (isset($up['error'])) {
             $errors[] = $up['error'];
         } elseif ($up) {
-            if (!empty($item['image'])) {
+            if (!empty($item['image']) && !is_bundled_food_image($item['image'])) {
                 $old = ROOT_PATH . '/uploads/food/' . $item['image'];
                 if (is_file($old)) @unlink($old);
             }
@@ -89,12 +96,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // ---- Remove image checkbox ----
     if (!$errors && isset($_POST['remove_image']) && $form['image']) {
         $old = ROOT_PATH . '/uploads/food/' . $form['image'];
-        if (is_file($old)) @unlink($old);
+        if (!is_bundled_food_image($form['image']) && is_file($old)) @unlink($old);
         $form['image'] = '';
     }
 
     if (!$errors) {
         try {
+            $pdo->beginTransaction();
             $stmt = $pdo->prepare('UPDATE food_items
                                    SET category_id = ?, name = ?, description = ?, price = ?, image = ?,
                                        prep_time = ?, is_available = ?, is_featured = ?, updated_at = NOW()
@@ -110,10 +118,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $form['is_featured'],
                 $id,
             ]);
+            save_food_sizes($pdo, $id, $sizes);
+            $pdo->commit();
             log_activity('Update Food Item', 'food-menu', 'Updated food item: ' . $form['name'] . ' (ID #' . $id . ')');
             set_flash('success', 'Food item updated successfully.');
             redirect(BASE_URL . '/admin/food-menu/');
         } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
             $errors[] = 'Could not update food item. ' . $e->getMessage();
         }
     }
@@ -175,6 +186,13 @@ require __DIR__ . '/../../includes/header.php';
                     <div class="mb-3">
                         <label class="form-label">Description</label>
                         <textarea name="description" class="form-control" rows="3"><?php echo e($form['description']); ?></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="food-sizes">Sizes and prices</label>
+                        <textarea id="food-sizes" name="sizes" class="form-control" rows="4"
+                                  placeholder="Small: 500&#10;Large: 700"><?php echo e($form['sizes']); ?></textarea>
+                        <small class="text-muted">Optional: one option per line as <code>Size: price</code>. Leave blank for a single price.</small>
                     </div>
 
                     <div class="row">

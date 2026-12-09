@@ -241,7 +241,12 @@ require __DIR__ . '/header.php';
                                 <tbody>
                                     <?php foreach ($items as $it): ?>
                                         <tr>
-                                            <td style="font-weight:600;"><?php echo e($it['food_name']); ?></td>
+                                            <td>
+                                                <div style="font-weight:600;"><?php echo e($it['food_name']); ?></div>
+                                                <?php if (!empty($it['notes'])): ?>
+                                                    <small style="color:#777;"><?php echo e($it['notes']); ?></small>
+                                                <?php endif; ?>
+                                            </td>
                                             <td style="text-align:center;"><?php echo (int)$it['quantity']; ?></td>
                                             <td style="text-align:right;"><?php echo money($it['price']); ?></td>
                                             <td style="text-align:right;font-weight:700;"><?php echo money($it['subtotal']); ?></td>

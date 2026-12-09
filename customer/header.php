@@ -25,6 +25,9 @@ if (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link href="<?php echo ASSETS_URL; ?>/css/style.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/style.css'); ?>" rel="stylesheet">
     <link href="<?php echo ASSETS_URL; ?>/css/responsive.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/responsive.css'); ?>" rel="stylesheet">
+    <?php if (($active_page ?? '') === 'menu'): ?>
+        <link href="<?php echo ASSETS_URL; ?>/css/menu.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/menu.css'); ?>" rel="stylesheet">
+    <?php endif; ?>
 </head>
 <body class="<?php echo e($body_class); ?>">
 <a class="skip-link" href="#main-content">Skip to content</a>
@@ -40,7 +43,7 @@ if (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
         <ul class="site-nav-links" id="navLinks">
             <li><a href="<?php echo BASE_URL; ?>/customer/index.php" class="<?php echo ($active_page ?? '')==='home'?'active':''; ?>" <?php echo ($active_page ?? '')==='home'?'aria-current="page"':''; ?>>Home</a></li>
             <li><a href="<?php echo BASE_URL; ?>/customer/menu.php" class="<?php echo ($active_page ?? '')==='menu'?'active':''; ?>" <?php echo ($active_page ?? '')==='menu'?'aria-current="page"':''; ?>>Menu</a></li>
-            <li><a href="<?php echo BASE_URL; ?>/customer/menu.php?cat=8" class="<?php echo ($active_page ?? '')==='deals'?'active':''; ?>" <?php echo ($active_page ?? '')==='deals'?'aria-current="page"':''; ?>>Deals</a></li>
+            <li><a href="<?php echo BASE_URL; ?>/customer/menu.php#deals" class="<?php echo ($active_page ?? '')==='deals'?'active':''; ?>" <?php echo ($active_page ?? '')==='deals'?'aria-current="page"':''; ?>>Deals</a></li>
             <li><a href="<?php echo BASE_URL; ?>/customer/tracking.php" class="<?php echo ($active_page ?? '')==='track'?'active':''; ?>" <?php echo ($active_page ?? '')==='track'?'aria-current="page"':''; ?>>Track Order</a></li>
             <li><a href="<?php echo BASE_URL; ?>/customer/contact.php" class="<?php echo ($active_page ?? '')==='contact'?'active':''; ?>" <?php echo ($active_page ?? '')==='contact'?'aria-current="page"':''; ?>>Contact</a></li>
             <li>

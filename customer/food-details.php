@@ -13,14 +13,38 @@ $pdo = db();
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'order_now') {
     csrf_verify();
     $orderFoodId = (int)($_POST['food_id'] ?? 0);
-    $orderQty    = max(1, (int)($_POST['qty'] ?? 1));
+    $orderSizeId = (int)($_POST['size_id'] ?? 0);
+    $orderQty    = min(99, max(1, (int)($_POST['qty'] ?? 1)));
 
     if ($orderFoodId > 0) {
-        $chk = $pdo->prepare("SELECT id FROM food_items WHERE id = ? AND is_available = 1");
+        $chk = $pdo->prepare("SELECT f.id FROM food_items f
+                              JOIN categories c ON c.id = f.category_id AND c.status = 'active'
+                              WHERE f.id = ? AND f.is_available = 1");
         $chk->execute([$orderFoodId]);
         if ($chk->fetch()) {
+            $sizeStmt = $pdo->prepare('SELECT id FROM food_item_sizes WHERE food_id = ? AND is_available = 1');
+            $sizeStmt->execute([$orderFoodId]);
+            $availableSizes = $sizeStmt->fetchAll();
+            $cartKey = (string)$orderFoodId;
+            if ($availableSizes) {
+                $validSize = false;
+                foreach ($availableSizes as $availableSize) {
+                    if ((int)$availableSize['id'] === $orderSizeId) {
+                        $validSize = true;
+                        break;
+                    }
+                }
+                if (!$validSize) {
+                    set_flash('error', 'Choose an available size before ordering.');
+                    redirect(BASE_URL . '/customer/food-details.php?id=' . $orderFoodId);
+                }
+                $cartKey .= ':' . $orderSizeId;
+            } elseif ($orderSizeId > 0) {
+                set_flash('error', 'That size is not available for this item.');
+                redirect(BASE_URL . '/customer/food-details.php?id=' . $orderFoodId);
+            }
             if (!isset($_SESSION['cart'])) $_SESSION['cart'] = [];
-            $_SESSION['cart'][$orderFoodId] = ($_SESSION['cart'][$orderFoodId] ?? 0) + $orderQty;
+            $_SESSION['cart'][$cartKey] = min(99, ($_SESSION['cart'][$cartKey] ?? 0) + $orderQty);
             set_flash('success', 'Item added. Redirecting to cart...');
             redirect(BASE_URL . '/customer/cart.php');
         }
@@ -38,7 +62,7 @@ if ($id <= 0) {
 $stmt = $pdo->prepare("SELECT f.*, c.name AS cat_name
                        FROM food_items f
                        JOIN categories c ON c.id = f.category_id
-                       WHERE f.id = ?");
+                       WHERE f.id = ? AND c.status = 'active'");
 $stmt->execute([$id]);
 $food = $stmt->fetch();
 
@@ -59,6 +83,8 @@ if (!$food) {
     require __DIR__ . '/footer.php';
     exit;
 }
+$foodSizes = food_size_options($pdo, $id);
+$displayPrice = $foodSizes ? (float)$foodSizes[0]['price'] : (float)$food['price'];
 
 /* ---- Related items (same category, exclude current) ---- */
 $stmt = $pdo->prepare("SELECT f.*, c.name AS cat_name
@@ -68,6 +94,19 @@ $stmt = $pdo->prepare("SELECT f.*, c.name AS cat_name
                        ORDER BY f.is_featured DESC, f.name LIMIT 4");
 $stmt->execute([$food['category_id'], $id]);
 $related = $stmt->fetchAll();
+$relatedSizes = [];
+if ($related) {
+    $relatedIds = array_map(function ($item) { return (int)$item['id']; }, $related);
+    $placeholders = implode(',', array_fill(0, count($relatedIds), '?'));
+    $relatedSizeStmt = $pdo->prepare("SELECT food_id, id, size_name, price
+                                      FROM food_item_sizes
+                                      WHERE is_available = 1 AND food_id IN ($placeholders)
+                                      ORDER BY sort_order, id");
+    $relatedSizeStmt->execute($relatedIds);
+    foreach ($relatedSizeStmt->fetchAll() as $size) {
+        $relatedSizes[(int)$size['food_id']][] = $size;
+    }
+}
 
 $page_title = $food['name'];
 $active_page = 'menu';
@@ -129,9 +168,25 @@ require __DIR__ . '/header.php';
                             <p style="color:#555;font-size:15px;line-height:1.7;margin-bottom:24px;"><?php echo e($food['description']); ?></p>
                         <?php endif; ?>
 
+                        <?php if ($foodSizes): ?>
+                        <div class="mb-3">
+                            <label for="food-size" style="font-size:13px;color:#555;font-weight:700;display:block;margin-bottom:6px;">Choose size</label>
+                            <select id="food-size" class="form-select" style="max-width:320px;"
+                                    onchange="document.getElementById('food-price').textContent=this.options[this.selectedIndex].getAttribute('data-price');document.getElementById('order-size-id').value=this.value;">
+                                <?php foreach ($foodSizes as $index => $size): ?>
+                                    <option value="<?php echo (int)$size['id']; ?>"
+                                            data-price="<?php echo e(money($size['price'])); ?>"
+                                            <?php echo $index === 0 ? 'selected' : ''; ?>>
+                                        <?php echo e($size['size_name']); ?> · <?php echo e(money($size['price'])); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <?php endif; ?>
+
                         <div style="background:var(--crust-light-gray);border-radius:14px;padding:18px 20px;margin-bottom:24px;">
                             <div style="font-size:12px;color:#999;text-transform:uppercase;font-weight:600;">Price</div>
-                            <div style="font-size:36px;font-weight:900;color:#111;line-height:1.1;"><?php echo money($food['price']); ?></div>
+                                <div id="food-price" aria-live="polite" aria-atomic="true" style="font-size:36px;font-weight:900;color:#111;line-height:1.1;"><?php echo money($displayPrice); ?></div>
                         </div>
 
                         <?php if ($food['is_available']): ?>
@@ -153,7 +208,7 @@ require __DIR__ . '/header.php';
                         </div>
 
                         <div class="d-flex gap-2 flex-wrap">
-                            <button type="button" onclick="crustAddToCart(<?php echo (int)$food['id']; ?>, parseInt(document.getElementById('qty').value) || 1,this)" class="btn-crust-dark" style="padding:14px 28px;font-size:15px;">
+                            <button type="button" onclick="crustAddToCart(<?php echo (int)$food['id']; ?>, parseInt(document.getElementById('qty').value) || 1,this<?php echo $foodSizes ? ',document.getElementById(\'food-size\').value' : ''; ?>)" class="btn-crust-dark" style="padding:14px 28px;font-size:15px;">
                                 <i class="fa-solid fa-cart-plus"></i> Add to Cart
                             </button>
                             <form method="post" action="<?php echo BASE_URL; ?>/customer/food-details.php" style="display:inline;">
@@ -161,6 +216,7 @@ require __DIR__ . '/header.php';
                                 <input type="hidden" name="action" value="order_now">
                                 <input type="hidden" name="food_id" value="<?php echo (int)$food['id']; ?>">
                                 <input type="hidden" name="qty" id="qtyInput" value="1">
+                                <input type="hidden" name="size_id" id="order-size-id" value="<?php echo $foodSizes ? (int)$foodSizes[0]['id'] : 0; ?>">
                                 <button type="submit" class="btn-crust" style="padding:14px 28px;font-size:15px;" onclick="document.getElementById('qtyInput').value=document.getElementById('qty').value;">
                                     <i class="fa-solid fa-bolt"></i> Order Now
                                 </button>
@@ -206,8 +262,12 @@ require __DIR__ . '/header.php';
                                 <h6 style="font-weight:700;margin:0 0 6px;font-size:15px;"><?php echo e($r['name']); ?></h6>
                             </a>
                             <div class="d-flex justify-content-between align-items-center mt-auto">
-                                <span style="font-weight:800;color:#111;font-size:16px;"><?php echo money($r['price']); ?></span>
-                                <button type="button" onclick="crustAddToCart(<?php echo (int)$r['id']; ?>,1,this)" class="btn-crust" style="padding:6px 12px;font-size:12px;" aria-label="Add <?php echo e($r['name']); ?> to cart"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+                                <span style="font-weight:800;color:#111;font-size:16px;"><?php echo money($relatedSizes[(int)$r['id']][0]['price'] ?? $r['price']); ?></span>
+                                <?php if (!empty($relatedSizes[(int)$r['id']])): ?>
+                                    <a href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo (int)$r['id']; ?>" class="btn-crust" style="padding:6px 12px;font-size:12px;" aria-label="Choose a size for <?php echo e($r['name']); ?>">Size</a>
+                                <?php else: ?>
+                                    <button type="button" onclick="crustAddToCart(<?php echo (int)$r['id']; ?>,1,this)" class="btn-crust" style="padding:6px 12px;font-size:12px;" aria-label="Add <?php echo e($r['name']); ?> to cart"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>

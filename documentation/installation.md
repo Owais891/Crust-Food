@@ -49,7 +49,20 @@ Copy the entire `crust-food` folder to your XAMPP htdocs directory:
 mysql -u root < crust-food/database/database.sql
 ```
 
-### 5. Configure Database Connection (if needed)
+### 5. Import the CRUST HOUSE menu
+
+After importing the base schema, run `database/crust_house_menu.sql` against
+`crust_food_db` (phpMyAdmin → select the database → Import, or
+`mysql -u root crust_food_db < database/crust_house_menu.sql`). This adds the
+poster menu and size-price options without deleting existing orders. Existing
+starter/demo menu items that are not on the poster are retained but marked
+unavailable. The import is safe to repeat and will not add duplicate menu items.
+
+The poster's prices for Crown Crust, Calzone, Labnani and Spicy Chicken Wings
+were not legible enough to enter safely; those items are omitted until the
+restaurant verifies their prices.
+
+### 6. Configure Database Connection (if needed)
 
 If your MySQL has a different password, edit `config/database.php`:
 ```php
@@ -61,20 +74,20 @@ define('DB_PASS', '');    // <-- change this if you set a MySQL password
 
 > Default XAMPP has no MySQL password (empty string), so no change is usually needed.
 
-### 6. Admin Login
+### 7. Admin Login
 
 The database seeds the Super Admin account. If an existing installation needs
 the seeded credentials restored, run `php auth/setup_admin.php` from the project
 directory. This reset utility is available only from the command line.
 
-### 7. Access the System
+### 8. Access the System
 
 | URL | Purpose |
 |-----|---------|
 | http://localhost/crust-food/ | Customer website |
 | http://localhost/crust-food/auth/login.php | Admin login |
 
-### 8. Login
+### 9. Login
 
 - **Username/email**: `crusthouse@gmail.com`
 - **Password**: use the password provided by the system administrator

@@ -2,7 +2,7 @@
 /**
  * CRUST FOOD - Customer Cart page.
  *
- * Reads $_SESSION['cart'] = [food_id => qty, ...].
+ * Reads $_SESSION['cart'] = [food_id[:size_id] => qty, ...].
  * Handles its own POST for inc/dec/set/remove (PRG pattern).
  */
 require_once __DIR__ . '/../config/app.php';
@@ -17,29 +17,29 @@ $pdo = db();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $action  = $_POST['action'] ?? '';
-    $foodId  = (int)($_POST['food_id'] ?? 0);
+    $cartKey = (string)($_POST['cart_key'] ?? '');
     $qty     = max(0, (int)($_POST['qty'] ?? 0));
 
     if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
         $_SESSION['cart'] = [];
     }
 
-    if ($foodId > 0) {
+    if ($action === 'clear') {
+        $_SESSION['cart'] = [];
+    } elseif (array_key_exists($cartKey, $_SESSION['cart']) && parse_cart_key($cartKey)[0] > 0) {
         if ($action === 'inc') {
-            $_SESSION['cart'][$foodId] = ($_SESSION['cart'][$foodId] ?? 0) + 1;
+            $_SESSION['cart'][$cartKey] = min(99, (int)$_SESSION['cart'][$cartKey] + 1);
         } elseif ($action === 'dec') {
-            $_SESSION['cart'][$foodId] = max(0, ($_SESSION['cart'][$foodId] ?? 0) - 1);
-            if ($_SESSION['cart'][$foodId] <= 0) unset($_SESSION['cart'][$foodId]);
+            $_SESSION['cart'][$cartKey] = max(0, (int)$_SESSION['cart'][$cartKey] - 1);
+            if ($_SESSION['cart'][$cartKey] <= 0) unset($_SESSION['cart'][$cartKey]);
         } elseif ($action === 'set') {
             if ($qty <= 0) {
-                unset($_SESSION['cart'][$foodId]);
+                unset($_SESSION['cart'][$cartKey]);
             } else {
-                $_SESSION['cart'][$foodId] = min(99, $qty);
+                $_SESSION['cart'][$cartKey] = min(99, $qty);
             }
         } elseif ($action === 'remove') {
-            unset($_SESSION['cart'][$foodId]);
-        } elseif ($action === 'clear') {
-            $_SESSION['cart'] = [];
+            unset($_SESSION['cart'][$cartKey]);
         }
     }
 
@@ -53,27 +53,58 @@ $cartItems = [];
 $subtotal  = 0.0;
 
 if (!empty($_SESSION['cart'])) {
-    $ids = array_keys($_SESSION['cart']);
-    $place = implode(',', array_fill(0, count($ids), '?'));
-    $stmt = $pdo->prepare("SELECT id, name, description, price, image, prep_time
-                           FROM food_items WHERE id IN ($place)");
-    $stmt->execute(array_map('intval', $ids));
-    $rows = $stmt->fetchAll();
-    foreach ($rows as $r) {
-        $qty = (int)($_SESSION['cart'][$r['id']] ?? 0);
-        if ($qty <= 0) continue;
-        $lineSub = (float)$r['price'] * $qty;
+    $removedUnavailable = false;
+    foreach ($_SESSION['cart'] as $cartKey => $storedQty) {
+        list($foodId, $sizeId) = parse_cart_key($cartKey);
+        $qty = min(99, max(0, (int)$storedQty));
+        if ($foodId <= 0 || $qty <= 0) {
+            unset($_SESSION['cart'][$cartKey]);
+            $removedUnavailable = true;
+            continue;
+        }
+        $stmt = $pdo->prepare("SELECT f.id, f.name, f.description, f.price, f.image, f.prep_time,
+                                      c.name AS category_name,
+                                      s.size_name, s.price AS size_price
+                               FROM food_items f
+                               JOIN categories c ON c.id = f.category_id AND c.status = 'active'
+                               LEFT JOIN food_item_sizes s
+                                 ON s.id = ? AND s.food_id = f.id AND s.is_available = 1
+                               WHERE f.id = ? AND f.is_available = 1");
+        $stmt->execute([$sizeId ?: null, $foodId]);
+        $row = $stmt->fetch();
+        if (!$row || ($sizeId > 0 && $row['size_name'] === null)) {
+            unset($_SESSION['cart'][$cartKey]);
+            $removedUnavailable = true;
+            continue;
+        }
+        if ($sizeId === 0) {
+            $sizeCheck = $pdo->prepare('SELECT 1 FROM food_item_sizes WHERE food_id = ? AND is_available = 1 LIMIT 1');
+            $sizeCheck->execute([$foodId]);
+            if ($sizeCheck->fetch()) {
+                unset($_SESSION['cart'][$cartKey]);
+                $removedUnavailable = true;
+                continue;
+            }
+        }
+        $unitPrice = $sizeId > 0 ? (float)$row['size_price'] : (float)$row['price'];
+        $lineSub = $unitPrice * $qty;
         $subtotal += $lineSub;
         $cartItems[] = [
-            'id'          => (int)$r['id'],
-            'name'        => $r['name'],
-            'description' => $r['description'],
-            'price'       => (float)$r['price'],
-            'image'       => $r['image'],
-            'prep_time'   => (int)$r['prep_time'],
+            'id'          => (int)$row['id'],
+            'cart_key'    => (string)$cartKey,
+            'name'        => $row['name'],
+            'size_name'   => $row['size_name'],
+            'description' => $row['description'],
+            'is_deal'     => in_array($row['category_name'], ['Regular Deals', 'Family Deals', 'Student Deals', 'Deals and Combos'], true),
+            'price'       => $unitPrice,
+            'image'       => $row['image'],
+            'prep_time'   => (int)$row['prep_time'],
             'qty'         => $qty,
             'subtotal'    => $lineSub,
         ];
+    }
+    if ($removedUnavailable) {
+        set_flash('error', 'Unavailable or invalid items were removed from your cart. Please review your order.');
     }
 }
 
@@ -152,7 +183,8 @@ require __DIR__ . '/header.php';
                                                             <?php endif; ?>
                                                         </div>
                                                         <div>
-                                                            <div style="font-weight:700;color:#111;"><?php echo e($it['name']); ?></div>
+                                                            <div style="font-weight:700;color:#111;"><?php echo e($it['name']); ?><?php if ($it['size_name']): ?> <span style="font-weight:500;">(<?php echo e($it['size_name']); ?>)</span><?php endif; ?></div>
+                                                            <?php if ($it['is_deal']): ?><small style="color:#777;"><?php echo e($it['description']); ?></small><br><?php endif; ?>
                                                             <small style="color:#999;"><?php echo money($it['price']); ?> each</small><br>
                                                             <a href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo $it['id']; ?>" style="font-size:12px;color:var(--crust-yellow-dark);">View details</a>
                                                         </div>
@@ -163,14 +195,14 @@ require __DIR__ . '/header.php';
                                                         <form method="post" action="<?php echo BASE_URL; ?>/customer/cart.php" style="display:inline;">
                                                             <?php echo csrf_field(); ?>
                                                             <input type="hidden" name="action" value="dec">
-                                                            <input type="hidden" name="food_id" value="<?php echo $it['id']; ?>">
+                                                            <input type="hidden" name="cart_key" value="<?php echo e($it['cart_key']); ?>">
                                                             <button type="submit" class="btn btn-sm btn-outline-dark" style="width:38px;height:38px;padding:0;" aria-label="Decrease quantity of <?php echo e($it['name']); ?>"><i class="fa-solid fa-minus" aria-hidden="true"></i></button>
                                                         </form>
                                                         <span style="display:inline-block;min-width:36px;text-align:center;font-weight:700;font-size:15px;" aria-label="Quantity of <?php echo e($it['name']); ?>" aria-live="polite"><?php echo $it['qty']; ?></span>
                                                         <form method="post" action="<?php echo BASE_URL; ?>/customer/cart.php" style="display:inline;">
                                                             <?php echo csrf_field(); ?>
                                                             <input type="hidden" name="action" value="inc">
-                                                            <input type="hidden" name="food_id" value="<?php echo $it['id']; ?>">
+                                                            <input type="hidden" name="cart_key" value="<?php echo e($it['cart_key']); ?>">
                                                             <button type="submit" class="btn btn-sm btn-outline-dark" style="width:38px;height:38px;padding:0;" aria-label="Increase quantity of <?php echo e($it['name']); ?>"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
                                                         </form>
                                                     </div>
@@ -180,7 +212,7 @@ require __DIR__ . '/header.php';
                                                     <form method="post" action="<?php echo BASE_URL; ?>/customer/cart.php" style="display:inline;" onsubmit="return confirm('Remove this item?');">
                                                         <?php echo csrf_field(); ?>
                                                         <input type="hidden" name="action" value="remove">
-                                                        <input type="hidden" name="food_id" value="<?php echo $it['id']; ?>">
+                                                        <input type="hidden" name="cart_key" value="<?php echo e($it['cart_key']); ?>">
                                                         <button type="submit" class="action-btn danger" aria-label="Remove <?php echo e($it['name']); ?> from cart"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                                                     </form>
                                                 </td>
@@ -203,27 +235,28 @@ require __DIR__ . '/header.php';
                                             <?php endif; ?>
                                         </div>
                                         <div class="flex-grow-1">
-                                            <div style="font-weight:700;color:#111;"><?php echo e($it['name']); ?></div>
+                                            <div style="font-weight:700;color:#111;"><?php echo e($it['name']); ?><?php if ($it['size_name']): ?> <span style="font-weight:500;">(<?php echo e($it['size_name']); ?>)</span><?php endif; ?></div>
+                                            <?php if ($it['is_deal']): ?><small style="color:#777;"><?php echo e($it['description']); ?></small><br><?php endif; ?>
                                             <small style="color:#999;"><?php echo money($it['price']); ?> each</small>
                                             <div style="font-weight:800;color:#111;margin-top:2px;"><?php echo money($it['subtotal']); ?></div>
                                             <div class="d-flex align-items-center gap-1 mt-2">
                                                 <form method="post" action="<?php echo BASE_URL; ?>/customer/cart.php" style="display:inline;">
                                                     <?php echo csrf_field(); ?>
                                                     <input type="hidden" name="action" value="dec">
-                                                    <input type="hidden" name="food_id" value="<?php echo $it['id']; ?>">
+                                                    <input type="hidden" name="cart_key" value="<?php echo e($it['cart_key']); ?>">
                                                     <button type="submit" class="btn btn-sm btn-outline-dark" style="width:38px;height:38px;padding:0;" aria-label="Decrease quantity of <?php echo e($it['name']); ?>">-</button>
                                                 </form>
                                                 <span style="min-width:30px;text-align:center;font-weight:700;" aria-label="Quantity of <?php echo e($it['name']); ?>" aria-live="polite"><?php echo $it['qty']; ?></span>
                                                 <form method="post" action="<?php echo BASE_URL; ?>/customer/cart.php" style="display:inline;">
                                                     <?php echo csrf_field(); ?>
                                                     <input type="hidden" name="action" value="inc">
-                                                    <input type="hidden" name="food_id" value="<?php echo $it['id']; ?>">
+                                                    <input type="hidden" name="cart_key" value="<?php echo e($it['cart_key']); ?>">
                                                     <button type="submit" class="btn btn-sm btn-outline-dark" style="width:38px;height:38px;padding:0;" aria-label="Increase quantity of <?php echo e($it['name']); ?>">+</button>
                                                 </form>
                                                 <form method="post" action="<?php echo BASE_URL; ?>/customer/cart.php" style="display:inline;margin-left:auto;" onsubmit="return confirm('Remove this item?');">
                                                     <?php echo csrf_field(); ?>
                                                     <input type="hidden" name="action" value="remove">
-                                                    <input type="hidden" name="food_id" value="<?php echo $it['id']; ?>">
+                                                    <input type="hidden" name="cart_key" value="<?php echo e($it['cart_key']); ?>">
                                                     <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Remove <?php echo e($it['name']); ?> from cart"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                                                 </form>
                                             </div>
