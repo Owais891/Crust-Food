@@ -4,7 +4,7 @@
  *
  * Validates the cart, builds an order from $_SESSION['cart'], inserts
  * the order + items + status history + delivery row, then clears the
- * cart and redirects to orders.php.
+ * cart and redirects to the customer's receipt.
  */
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
@@ -26,6 +26,10 @@ if (!is_customer_logged_in()) {
 }
 
 $customer = current_customer();
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && empty($_SESSION['checkout_submit_token'])) {
+    $_SESSION['checkout_submit_token'] = bin2hex(random_bytes(32));
+}
 
 /* ----------------------------------------------------------------
  |  Load cart items (server-side authoritative pricing)
@@ -87,17 +91,21 @@ function checkout_load_cart(PDO $pdo): array
     return $items;
 }
 
-function checkout_compute_totals(array $items, string $orderType, float $taxPct, float $deliveryFlat): array
+function checkout_compute_totals(array $items, string $orderType, float $deliveryFlat): array
 {
     $subtotal = 0.0;
     foreach ($items as $it) $subtotal += $it['subtotal'];
-    $tax = round($subtotal * $taxPct / 100, 2);
     $delivery = $orderType === 'delivery' ? $deliveryFlat : 0.0;
-    $total = $subtotal + $tax + $delivery;
-    return [$subtotal, $tax, $delivery, $total];
+    $total = $subtotal + $delivery;
+    return [$subtotal, $delivery, $total];
 }
 
-$taxPct         = (float)setting('tax_percent', 0);
+function checkout_post_string(string $key): string
+{
+    $value = $_POST[$key] ?? '';
+    return is_string($value) ? trim($value) : '';
+}
+
 $deliveryFlat   = (float)setting('delivery_charge', 0);
 $cartItems      = checkout_load_cart($pdo);
 
@@ -115,24 +123,49 @@ unset($_SESSION['checkout_old']);
  +----------------------------------------------------------------*/
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
+    $submittedToken = $_POST['submission_token'] ?? '';
+    if (!isset($_SESSION['checkout_submit_token']) || !is_string($submittedToken)
+        || !hash_equals($_SESSION['checkout_submit_token'], $submittedToken)) {
+        set_flash('error', 'This checkout was already submitted or has expired. Please review your cart and try again.');
+        redirect(BASE_URL . '/customer/cart.php');
+    }
 
-    $orderType   = $_POST['order_type'] ?? 'delivery';
-    if (!in_array($orderType, ['dine_in','takeaway','delivery'], true)) $orderType = 'delivery';
+    $orderTypeInput = checkout_post_string('order_type');
+    $validOrderType = in_array($orderTypeInput, ['dine_in','takeaway','delivery'], true);
+    $orderType = $validOrderType ? $orderTypeInput : 'delivery';
 
-    $tableNumber = trim($_POST['table_number'] ?? '');
-    $address     = trim($_POST['delivery_address'] ?? '');
-    $custName    = trim($_POST['customer_name'] ?? '');
-    $custPhone   = trim($_POST['customer_phone'] ?? '');
-    $instructions= trim($_POST['special_instructions'] ?? '');
-    $payMethod   = $_POST['payment_method'] ?? 'cash';
-    if (!in_array($payMethod, ['cash','card','bank_transfer','jazzcash','easypaisa'], true)) $payMethod = 'cash';
+    $tableNumber = checkout_post_string('table_number');
+    $address     = checkout_post_string('delivery_address');
+    $cityOrVillage = checkout_post_string('city_or_village');
+    $custName    = checkout_post_string('customer_name');
+    $custPhone   = checkout_post_string('customer_phone');
+    $instructions= checkout_post_string('special_instructions');
+    $payMethodInput = checkout_post_string('payment_method');
+    $validPayMethod = in_array($payMethodInput, ['cash','card','bank_transfer','jazzcash','easypaisa'], true);
+    $payMethod = $validPayMethod ? $payMethodInput : 'cash';
 
     /* ---- Validate ---- */
     $errors = [];
-    if ($custName === '') $errors[] = 'Customer name is required.';
-    if ($custPhone === '') $errors[] = 'Customer phone is required.';
+    if (!$validOrderType) $errors[] = 'Please select a valid order type.';
+    if (!$validPayMethod) $errors[] = 'Please select a valid payment method.';
+    if ($custName === '' || strlen($custName) > 150) $errors[] = 'Enter a customer name of no more than 150 characters.';
+    if (!preg_match('/^[0-9+\-\s()]{7,20}$/', $custPhone)) $errors[] = 'Enter a valid phone number.';
     if ($orderType === 'delivery' && $address === '') $errors[] = 'Delivery address is required.';
+    if ($orderType === 'delivery' && $cityOrVillage === '') $errors[] = 'City or village is required.';
     if ($orderType === 'dine_in' && $tableNumber === '') $errors[] = 'Table number is required for dine-in orders.';
+
+    $tableId = null;
+    if ($orderType === 'dine_in' && $tableNumber !== '') {
+        $stmt = $pdo->prepare("SELECT id FROM tables WHERE table_number = ? AND status = 'available' LIMIT 1");
+        $stmt->execute([$tableNumber]);
+        $tableId = $stmt->fetchColumn();
+        if ($tableId === false) {
+            $tableId = null;
+            $errors[] = 'Please select an available table.';
+        } else {
+            $tableId = (int)$tableId;
+        }
+    }
 
     /* ---- Reload cart (could have changed) ---- */
     $cartItems = checkout_load_cart($pdo);
@@ -146,6 +179,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'order_type' => $orderType,
             'table_number' => $tableNumber,
             'delivery_address' => $address,
+            'city_or_village' => $cityOrVillage,
             'customer_name' => $custName,
             'customer_phone' => $custPhone,
             'special_instructions' => $instructions,
@@ -156,16 +190,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     /* ---- Compute totals (server-authoritative) ---- */
-    [$subtotal, $tax, $delivery, $total] = checkout_compute_totals($cartItems, $orderType, $taxPct, $deliveryFlat);
-
-    /* ---- Resolve table id (if dine_in) ---- */
-    $tableId = null;
-    if ($orderType === 'dine_in' && $tableNumber !== '') {
-        $stmt = $pdo->prepare("SELECT id FROM tables WHERE table_number = ? LIMIT 1");
-        $stmt->execute([$tableNumber]);
-        $row = $stmt->fetch();
-        $tableId = $row ? (int)$row['id'] : null;
-    }
+    [$subtotal, $delivery, $total] = checkout_compute_totals($cartItems, $orderType, $deliveryFlat);
+    $fullDeliveryAddress = $orderType === 'delivery' ? $address . ', ' . $cityOrVillage : null;
 
     $orderNumber = generate_order_number();
 
@@ -180,7 +206,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  subtotal, discount, discount_type, tax, total,
                  payment_method, payment_status, status, special_instructions,
                  inventory_deducted, created_by, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'fixed', ?, ?, ?, 'pending', 'pending', ?, 0, NULL, NOW())"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'fixed', 0, ?, ?, 'pending', 'pending', ?, 0, NULL, NOW())"
         );
         $insOrder->execute([
             $orderNumber,
@@ -189,10 +215,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $custPhone,
             $orderType,
             $tableId,
-            $orderType === 'delivery' ? $address : null,
+            $fullDeliveryAddress,
             $delivery,
             $subtotal,
-            $tax,
             $total,
             $payMethod,
             $instructions !== '' ? $instructions : null,
@@ -227,7 +252,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->prepare(
                 "INSERT INTO deliveries (order_id, address, charge, status, created_at)
                  VALUES (?, ?, ?, 'waiting', NOW())"
-            )->execute([$newOrderId, $address, $delivery]);
+            )->execute([$newOrderId, $fullDeliveryAddress, $delivery]);
         }
 
         $pdo->commit();
@@ -238,6 +263,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'order_type' => $orderType,
             'table_number' => $tableNumber,
             'delivery_address' => $address,
+            'city_or_village' => $cityOrVillage,
             'customer_name' => $custName,
             'customer_phone' => $custPhone,
             'special_instructions' => $instructions,
@@ -250,19 +276,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     /* Clear the cart */
     unset($_SESSION['cart']);
     unset($_SESSION['checkout_old']);
+    unset($_SESSION['checkout_submit_token']);
 
     log_activity('Place Order', 'orders', 'Customer placed order ' . $orderNumber . ' (Rs ' . number_format($total, 2) . ')');
     set_flash('success', "Order {$orderNumber} placed successfully! You can track its status anytime.");
-    redirect(BASE_URL . '/customer/orders.php');
+    redirect(BASE_URL . '/customer/receipt.php?id=' . $newOrderId);
 }
 
 /* ----------------------------------------------------------------
  |  Compute totals for display
  +----------------------------------------------------------------*/
-$preOrderType = in_array($checkoutOld['order_type'] ?? 'delivery', ['dine_in', 'takeaway', 'delivery'], true)
-    ? $checkoutOld['order_type']
+$requestedOrderType = $checkoutOld['order_type'] ?? 'delivery';
+$preOrderType = in_array($requestedOrderType, ['dine_in', 'takeaway', 'delivery'], true)
+    ? $requestedOrderType
     : 'delivery';
-[$subtotal, $tax, $delivery, $total] = checkout_compute_totals($cartItems, $preOrderType, $taxPct, $deliveryFlat);
+[$subtotal, $delivery, $total] = checkout_compute_totals($cartItems, $preOrderType, $deliveryFlat);
 
 $page_title = 'Checkout';
 $active_page = 'cart';
@@ -285,6 +313,7 @@ require __DIR__ . '/header.php';
         <form method="post" action="<?php echo BASE_URL; ?>/customer/checkout.php" data-validate
               data-disable-on-submit data-submitting-label="Placing your order...">
             <?php echo csrf_field(); ?>
+            <input type="hidden" name="submission_token" value="<?php echo e($_SESSION['checkout_submit_token']); ?>">
             <div class="row g-4">
                 <!-- Left: form -->
                 <div class="col-lg-8">
@@ -344,9 +373,12 @@ require __DIR__ . '/header.php';
 
                             <!-- Delivery address -->
                             <div class="mt-3" id="deliveryField" style="<?php echo $preOrderType === 'delivery' ? '' : 'display:none;'; ?>">
-                                <label class="form-label" for="delivery_address">Delivery Address <span class="required" aria-hidden="true">*</span></label>
-                                <textarea name="delivery_address" id="delivery_address" class="form-control" rows="3" placeholder="House #, Street, Area, City" data-rules="required"><?php echo e($checkoutOld['delivery_address'] ?? ($customer['address'] ?? '')); ?></textarea>
+                                <label class="form-label" for="delivery_address">Street Address <span class="required" aria-hidden="true">*</span></label>
+                                <textarea name="delivery_address" id="delivery_address" class="form-control" rows="2" placeholder="House #, street, and area" data-rules="required"><?php echo e($checkoutOld['delivery_address'] ?? ($customer['address'] ?? '')); ?></textarea>
                                 <div data-error-for="delivery_address" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
+                                <label class="form-label mt-2" for="city_or_village">City or Village <span class="required" aria-hidden="true">*</span></label>
+                                <input type="text" name="city_or_village" id="city_or_village" class="form-control" placeholder="Your city or village" data-rules="required" value="<?php echo e($checkoutOld['city_or_village'] ?? ''); ?>">
+                                <div data-error-for="city_or_village" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
                             </div>
                         </div>
                     </div>
@@ -360,12 +392,12 @@ require __DIR__ . '/header.php';
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label class="form-label" for="customer_name">Full Name <span class="required" aria-hidden="true">*</span></label>
-                                    <input type="text" id="customer_name" name="customer_name" class="form-control" data-rules="required" value="<?php echo e($checkoutOld['customer_name'] ?? ($customer['name'] ?? '')); ?>" autocomplete="name" required>
+                                    <input type="text" id="customer_name" name="customer_name" class="form-control" data-rules="required|max:150" maxlength="150" value="<?php echo e($checkoutOld['customer_name'] ?? ($customer['name'] ?? '')); ?>" autocomplete="name" required>
                                     <div data-error-for="customer_name" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="customer_phone">Phone <span class="required" aria-hidden="true">*</span></label>
-                                    <input type="tel" id="customer_phone" name="customer_phone" class="form-control" data-rules="required|phone" value="<?php echo e($checkoutOld['customer_phone'] ?? ($customer['phone'] ?? '')); ?>" placeholder="03xx-xxxxxxx" autocomplete="tel" required>
+                                    <input type="tel" id="customer_phone" name="customer_phone" class="form-control" data-rules="required|phone|max:20" maxlength="20" value="<?php echo e($checkoutOld['customer_phone'] ?? ($customer['phone'] ?? '')); ?>" placeholder="03xx-xxxxxxx" autocomplete="tel" required>
                                     <div data-error-for="customer_phone" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
                                 </div>
                             </div>
@@ -415,7 +447,6 @@ require __DIR__ . '/header.php';
                             </div>
 
                             <div class="d-flex justify-content-between mb-1"><span style="color:#777;">Subtotal</span><span><?php echo money($subtotal); ?></span></div>
-                            <div class="d-flex justify-content-between mb-1"><span style="color:#777;">Tax (<?php echo $taxPct; ?>%)</span><span><?php echo money($tax); ?></span></div>
                             <div class="d-flex justify-content-between mb-1" id="deliveryRow"><span style="color:#777;">Delivery Charge</span><span><?php echo money($delivery); ?></span></div>
                             <hr>
                             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -444,8 +475,6 @@ require __DIR__ . '/header.php';
 <script>
 var DELIVERY_FLAT = <?php echo json_encode($deliveryFlat); ?>;
 var SUBTOTAL = <?php echo json_encode($subtotal); ?>;
-var TAX_PCT = <?php echo json_encode($taxPct); ?>;
-var TAX_AMOUNT = <?php echo json_encode($tax); ?>;
 var SYMBOL = <?php echo json_encode(setting('currency_symbol','Rs ')); ?>;
 
 function fmt(n) { return SYMBOL + Number(n).toFixed(0); }
@@ -458,10 +487,15 @@ function checkoutToggle() {
     var deliveryField = document.getElementById('deliveryField');
     var tableInput = document.getElementById('table_number');
     var addressInput = document.getElementById('delivery_address');
+    var cityInput = document.getElementById('city_or_village');
     tableField.style.display = showTable ? 'block' : 'none';
     deliveryField.style.display = showAddr ? 'block' : 'none';
     tableInput.required = showTable;
+    tableInput.setAttribute('data-rules', showTable ? 'required' : '');
     addressInput.required = showAddr;
+    addressInput.setAttribute('data-rules', showAddr ? 'required' : '');
+    cityInput.required = showAddr;
+    cityInput.setAttribute('data-rules', showAddr ? 'required' : '');
 
     // Highlight selected card
     ['delivery','takeaway','dine_in'].forEach(function(k){
@@ -471,7 +505,7 @@ function checkoutToggle() {
 
     // Recompute totals
     var delivery = t === 'delivery' ? DELIVERY_FLAT : 0;
-    var total = SUBTOTAL + TAX_AMOUNT + delivery;
+    var total = SUBTOTAL + delivery;
     document.querySelector('#deliveryRow span:last-child').textContent = fmt(delivery);
     document.getElementById('grandTotal').textContent = fmt(total);
 }

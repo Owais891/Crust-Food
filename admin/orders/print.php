@@ -99,7 +99,6 @@ $restaurantPh   = setting('restaurant_phone', '');
                     <td class="text-right">- <?php echo e(money($order['discount_type'] === 'percent' ? $order['subtotal'] * $order['discount'] / 100 : $order['discount'])); ?></td>
                 </tr>
             <?php endif; ?>
-            <tr><td>Tax</td><td class="text-right"><?php echo e(money($order['tax'])); ?></td></tr>
             <?php if ((float)$order['delivery_charge'] > 0): ?>
                 <tr><td>Delivery</td><td class="text-right"><?php echo e(money($order['delivery_charge'])); ?></td></tr>
             <?php endif; ?>

@@ -80,7 +80,7 @@ $orders = $stmt->fetchAll();
  +----------------------------------------------------------------*/
 $pendingCount   = count_rows('orders', "status = 'pending'");
 $preparingCount = count_rows('orders', "status IN ('confirmed','preparing')");
-$todayRevenue   = (float)$pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE DATE(created_at) = CURDATE() AND status != 'cancelled'")->fetchColumn();
+$todayRevenue   = (float)$pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE DATE(created_at) = CURDATE() AND status IN ('completed','delivered')")->fetchColumn();
 
 $page_title = 'Orders';
 $active     = 'orders';
@@ -225,7 +225,7 @@ require __DIR__ . '/../../includes/header.php';
                                 </td>
                                 <td>
                                     <span class="badge-status badge-<?php echo ORDER_STATUS_COLORS[$o['status']] ?? 'secondary'; ?>">
-                                        <?php echo e(ORDER_STATUS_LABELS[$o['status']] ?? $o['status']); ?>
+                                        <?php echo e(order_status_label($o['status'], $o['order_type'])); ?>
                                     </span>
                                 </td>
                                 <td>

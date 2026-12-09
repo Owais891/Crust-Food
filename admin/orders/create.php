@@ -23,8 +23,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $customerPh   = trim($_POST['customer_phone'] ?? '');
     $address      = trim($_POST['delivery_address'] ?? '');
     $instructions = trim($_POST['special_instructions'] ?? '');
-    $discount     = (float)($_POST['discount'] ?? 0);
-    $discType     = ($_POST['discount_type'] ?? 'fixed') === 'percent' ? 'percent' : 'fixed';
     $payMethod    = $_POST['payment_method'] ?? 'cash';
     $foodIds      = $_POST['food_id'] ?? [];
     $qtys         = $_POST['quantity'] ?? [];
@@ -92,26 +90,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $subtotal += $price * $c['qty'];
     }
 
-    // Discount: store the RAW user-input value (Rs amount or percent) in the
-    // discount column; discount_type tells us how to interpret it at view time.
-    if ($discType === 'percent') {
-        $discountValue  = min(100, max(0, $discount));
-        $discountAmount = round($subtotal * $discountValue / 100, 2);
-    } else {
-        $discountValue  = min($subtotal, max(0, $discount));
-        $discountAmount = $discountValue;
-    }
-
-    $taxable = $subtotal - $discountAmount;
-    $taxPct  = (float)setting('tax_percent', 0);
-    $tax     = round($taxable * $taxPct / 100, 2);
-
     $deliveryCharge = 0.0;
     if ($order_type === 'delivery') {
         $deliveryCharge = (float)setting('delivery_charge', 0);
     }
 
-    $total = $taxable + $tax + $deliveryCharge;
+    $total = $subtotal + $deliveryCharge;
 
     $orderNumber = generate_order_number();
 
@@ -126,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  subtotal, discount, discount_type, tax, total,
                  payment_method, payment_status, status, special_instructions,
                  inventory_deducted, created_by, created_at)
-             VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', ?, 0, ?, NOW())"
+             VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, 0, 'fixed', 0, ?, ?, 'pending', 'pending', ?, 0, ?, NOW())"
         );
         $insOrder->execute([
             $orderNumber,
@@ -137,9 +121,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $order_type === 'delivery' ? $address : null,
             $deliveryCharge,
             $subtotal,
-            $discountValue,
-            $discType,
-            $tax,
             $total,
             $payMethod,
             $instructions !== '' ? $instructions : null,
@@ -171,6 +152,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              VALUES (?, 'pending', 'Order created', ?, NOW())"
         )->execute([$newOrderId, $_SESSION['user_id'] ?? null]);
 
+        if ($order_type === 'delivery') {
+            $pdo->prepare(
+                "INSERT INTO deliveries (order_id, address, charge, status, created_at)
+                 VALUES (?, ?, ?, 'waiting', NOW())"
+            )->execute([$newOrderId, $address, $deliveryCharge]);
+        }
+
         // Mark table occupied for dine-in
         if ($tableId) {
             $pdo->prepare("UPDATE tables SET status = 'occupied' WHERE id = ?")->execute([$tableId]);
@@ -197,7 +185,6 @@ $categories = $pdo->query("SELECT * FROM categories WHERE status = 'active' ORDE
 $foods      = $pdo->query("SELECT id, category_id, name, description, price, image, is_available FROM food_items ORDER BY name")->fetchAll();
 $tables     = $pdo->query("SELECT * FROM tables WHERE status = 'available' ORDER BY table_number")->fetchAll();
 
-$taxPct         = (float)setting('tax_percent', 0);
 $deliveryCharge = (float)setting('delivery_charge', 0);
 
 $page_title = 'Create Order';
@@ -318,21 +305,6 @@ require __DIR__ . '/../../includes/header.php';
                     </div>
 
                     <hr>
-                    <!-- Discount -->
-                    <div class="row g-2 align-items-end">
-                        <div class="col-md-7">
-                            <label class="form-label">Discount</label>
-                            <input type="number" name="discount" id="discountInput" class="form-control" min="0" step="0.01" value="0">
-                        </div>
-                        <div class="col-md-5">
-                            <label class="form-label">&nbsp;</label>
-                            <select name="discount_type" id="discountType" class="form-select">
-                                <option value="fixed">Fixed (Rs)</option>
-                                <option value="percent">Percent (%)</option>
-                            </select>
-                        </div>
-                    </div>
-
                     <div class="mt-3">
                         <label class="form-label">Payment Method</label>
                         <select name="payment_method" class="form-select">
@@ -359,8 +331,6 @@ require __DIR__ . '/../../includes/header.php';
                     </div>
                     <hr>
                     <div class="d-flex justify-content-between"><span>Subtotal</span><span id="sumSubtotal">Rs 0</span></div>
-                    <div class="d-flex justify-content-between"><span>Discount</span><span id="sumDiscount">- Rs 0</span></div>
-                    <div class="d-flex justify-content-between"><span>Tax (<?php echo $taxPct; ?>%)</span><span id="sumTax">Rs 0</span></div>
                     <div class="d-flex justify-content-between" id="sumDeliveryRow" style="display:none;">
                         <span>Delivery Charge</span><span id="sumDelivery">Rs 0</span>
                     </div>
@@ -379,7 +349,6 @@ require __DIR__ . '/../../includes/header.php';
 </form>
 
 <script>
-const TAX_PCT        = <?php echo json_encode($taxPct); ?>;
 const DELIVERY_CHG   = <?php echo json_encode($deliveryCharge); ?>;
 const CURRENCY       = <?php echo json_encode(setting('currency_symbol', 'Rs ')); ?>;
 
@@ -388,8 +357,6 @@ let cart = []; // {id, name, price, qty, notes}
 const cartList      = document.getElementById('cartList');
 const cartCount     = document.getElementById('cartCount');
 const sumSubtotal   = document.getElementById('sumSubtotal');
-const sumDiscount   = document.getElementById('sumDiscount');
-const sumTax        = document.getElementById('sumTax');
 const sumDelivery   = document.getElementById('sumDelivery');
 const sumDeliveryRow= document.getElementById('sumDeliveryRow');
 const sumTotal      = document.getElementById('sumTotal');
@@ -473,28 +440,14 @@ function updateTotals() {
     let subtotal = 0;
     cart.forEach(c => subtotal += c.price * c.qty);
 
-    const discType = document.getElementById('discountType').value;
-    let discountInput = parseFloat(document.getElementById('discountInput').value) || 0;
-    let discount = 0;
-    if (discType === 'percent') {
-        discount = subtotal * Math.min(100, Math.max(0, discountInput)) / 100;
-    } else {
-        discount = Math.min(subtotal, Math.max(0, discountInput));
-    }
-
-    const taxable  = subtotal - discount;
-    const tax      = taxable * (TAX_PCT / 100);
-
     const orderType = document.querySelector('input[name="order_type"]:checked').value;
     const delivery  = orderType === 'delivery' ? DELIVERY_CHG : 0;
     sumDeliveryRow.style.display = orderType === 'delivery' ? 'flex' : 'none';
 
-    const total = taxable + tax + delivery;
+    const total = subtotal + delivery;
 
     cartCount.textContent     = cart.reduce((s, c) => s + c.qty, 0) + ' item' + (cart.reduce((s, c) => s + c.qty, 0) !== 1 ? 's' : '');
     sumSubtotal.textContent   = CURRENCY + subtotal.toFixed(0);
-    sumDiscount.textContent   = '- ' + CURRENCY + discount.toFixed(0);
-    sumTax.textContent        = CURRENCY + tax.toFixed(0);
     sumDelivery.textContent   = CURRENCY + delivery.toFixed(0);
     sumTotal.textContent      = CURRENCY + total.toFixed(0);
 }
@@ -509,8 +462,6 @@ document.querySelectorAll('input[name="order_type"]').forEach(r => {
     });
 });
 
-document.getElementById('discountInput').addEventListener('input', updateTotals);
-document.getElementById('discountType').addEventListener('change', updateTotals);
 
 // On submit, build the hidden fields from the JS cart
 orderForm.addEventListener('submit', e => {

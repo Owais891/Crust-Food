@@ -55,9 +55,10 @@ $nextStatusMap = [
     'pending'          => ['confirmed', 'cancelled'],
     'confirmed'        => ['preparing', 'cancelled'],
     'preparing'        => ['ready'],
-    'ready'            => ['out_for_delivery', 'completed'],
-    'out_for_delivery' => ['completed', 'cancelled'],
+    'ready'            => $order['order_type'] === 'delivery' ? ['cancelled'] : ['completed', 'cancelled'],
+    'out_for_delivery' => ['delivered', 'cancelled'],
     'completed'        => [],
+    'delivered'        => [],
     'cancelled'        => [],
 ];
 
@@ -72,7 +73,7 @@ require __DIR__ . '/../../includes/header.php';
             <i class="fa-solid fa-receipt text-warning me-2"></i>
             <?php echo e($order['order_number']); ?>
             <span class="badge-status badge-<?php echo ORDER_STATUS_COLORS[$order['status']] ?? 'secondary'; ?> ms-2">
-                <?php echo e(ORDER_STATUS_LABELS[$order['status']] ?? $order['status']); ?>
+                <?php echo e(order_status_label($order['status'], $order['order_type'])); ?>
             </span>
         </h2>
         <p class="breadcrumb-mini"><a href="<?php echo BASE_URL; ?>/admin/orders/">Orders</a> &rsaquo; <?php echo e($order['order_number']); ?></p>
@@ -144,7 +145,6 @@ require __DIR__ . '/../../includes/header.php';
                             </span>
                             <span class="text-danger">- <?php echo money($order['discount_type'] === 'percent' ? $order['subtotal'] * $order['discount'] / 100 : $order['discount']); ?></span>
                         </div>
-                        <div class="d-flex justify-content-between mb-2"><span class="text-muted">Tax</span><span class="fw-600"><?php echo money($order['tax']); ?></span></div>
                         <?php if ((float)$order['delivery_charge'] > 0): ?>
                             <div class="d-flex justify-content-between mb-2"><span class="text-muted">Delivery Charge</span><span class="fw-600"><?php echo money($order['delivery_charge']); ?></span></div>
                         <?php endif; ?>
@@ -183,7 +183,7 @@ require __DIR__ . '/../../includes/header.php';
                             <li>
                                 <div class="fw-600">
                                     <span class="badge-status badge-<?php echo ORDER_STATUS_COLORS[$h['status']] ?? 'secondary'; ?>">
-                                        <?php echo e(ORDER_STATUS_LABELS[$h['status']] ?? $h['status']); ?>
+                                        <?php echo e(order_status_label($h['status'], $order['order_type'])); ?>
                                     </span>
                                 </div>
                                 <small class="text-muted">
@@ -217,7 +217,7 @@ require __DIR__ . '/../../includes/header.php';
                     </tr>
                     <tr>
                         <td class="text-muted">Status</td>
-                        <td><span class="badge-status badge-<?php echo ORDER_STATUS_COLORS[$order['status']] ?? 'secondary'; ?>"><?php echo e(ORDER_STATUS_LABELS[$order['status']] ?? $order['status']); ?></span></td>
+                        <td><span class="badge-status badge-<?php echo ORDER_STATUS_COLORS[$order['status']] ?? 'secondary'; ?>"><?php echo e(order_status_label($order['status'], $order['order_type'])); ?></span></td>
                     </tr>
                     <?php if ($table): ?>
                         <tr><td class="text-muted">Table</td><td><?php echo e($table['table_number']); ?> (<?php echo e($table['location']); ?>)</td></tr>
@@ -314,7 +314,7 @@ require __DIR__ . '/../../includes/header.php';
                             <input type="hidden" name="order_id" value="<?php echo (int)$order['id']; ?>">
                             <input type="hidden" name="status" value="<?php echo e($ns); ?>">
                             <button type="submit" class="btn-crust w-100">
-                                <i class="fa-solid fa-arrow-right"></i> Mark as <?php echo e(ORDER_STATUS_LABELS[$ns]); ?>
+                                <i class="fa-solid fa-arrow-right"></i> Mark as <?php echo e(order_status_label($ns, $order['order_type'])); ?>
                             </button>
                         </form>
                     <?php endforeach; ?>

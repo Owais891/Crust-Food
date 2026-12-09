@@ -1,7 +1,7 @@
 <?php
 /**
  * CRUST FOOD - Update order status (POST endpoint).
- * Handles inventory deduction when status becomes 'completed'.
+ * Handles inventory deduction when an order is completed or delivered.
  *
  * Permission rules:
  *  - orders.manage → any valid status transition.
@@ -55,9 +55,19 @@ if (!$order) {
     redirect(BASE_URL . '/admin/orders/');
 }
 
+if (($status === 'delivered' && $order['order_type'] !== 'delivery')
+    || ($status === 'completed' && $order['order_type'] === 'delivery')
+    || (in_array($status, ['out_for_delivery', 'delivered'], true) && $order['order_type'] !== 'delivery')) {
+    set_flash('error', 'The selected status is not valid for this order type.');
+    redirect(BASE_URL . '/admin/orders/view.php?id=' . $orderId);
+}
+
 // Kitchen-only users are restricted to forward transitions.
 if (!$canManage && $canKitchen) {
     $allowedNext = $kitchenTransitions[$order['status']] ?? null;
+    if ($order['status'] === 'ready' && $order['order_type'] === 'delivery') {
+        $allowedNext = null;
+    }
     if ($allowedNext === null || $allowedNext !== $status) {
         set_flash('error', 'You can only advance orders through the kitchen workflow.');
         $back = ($_POST['return'] ?? '') === 'kitchen'
@@ -69,8 +79,8 @@ if (!$canManage && $canKitchen) {
 
 $pdo = db();
 
-// Disallow transition from cancelled/completed (unless full manager re-opening)
-if (!$canManage && in_array($order['status'], ['cancelled', 'completed'], true) && $status !== $order['status']) {
+// Disallow transition from terminal states (unless full manager re-opening)
+if (!$canManage && in_array($order['status'], ['cancelled', 'completed', 'delivered'], true) && $status !== $order['status']) {
     set_flash('error', 'Cannot modify a ' . $order['status'] . ' order.');
     redirect(BASE_URL . '/admin/orders/view.php?id=' . $orderId);
 }
@@ -90,8 +100,8 @@ if ($status === 'cancelled') {
 try {
     $pdo->beginTransaction();
 
-    // If completing AND inventory not deducted yet -> deduct
-    if ($status === 'completed' && (int)$order['inventory_deducted'] === 0) {
+    // Deduct inventory only when an order is actually completed or delivered.
+    if (in_array($status, ['completed', 'delivered'], true) && (int)$order['inventory_deducted'] === 0) {
         // commit nothing yet; the helper runs its own transaction so we commit ours first
         $pdo->commit();
 
@@ -119,13 +129,21 @@ try {
     );
     $upd->execute([$status, $cancelReasonVal, $orderId]);
 
+    if ($status === 'delivered' && $order['order_type'] === 'delivery') {
+        $pdo->prepare(
+            "UPDATE deliveries
+             SET status = 'delivered', delivered_at = COALESCE(delivered_at, NOW()), updated_at = NOW()
+             WHERE order_id = ?"
+        )->execute([$orderId]);
+    }
+
     // Insert into status history
     $noteVal = $note;
     if ($status === 'cancelled' && $cancelReason !== '') {
         $noteVal = 'Reason: ' . $cancelReason;
     }
     if ($noteVal === '') {
-        $noteVal = 'Status updated to ' . (ORDER_STATUS_LABELS[$status] ?? $status);
+        $noteVal = 'Status updated to ' . order_status_label($status, $order['order_type']);
     }
 
     $pdo->prepare(
@@ -134,7 +152,7 @@ try {
     )->execute([$orderId, $status, $noteVal, $_SESSION['user_id'] ?? null]);
 
     // Release table if completed/cancelled and was dine-in
-    if (in_array($status, ['completed', 'cancelled'], true) && $order['table_id']) {
+    if (in_array($status, ['completed', 'delivered', 'cancelled'], true) && $order['table_id']) {
         $pdo->prepare("UPDATE tables SET status = 'available' WHERE id = ?")->execute([$order['table_id']]);
     }
 
@@ -156,5 +174,5 @@ if ($redirect === 'kitchen') {
     redirect(BASE_URL . '/admin/kitchen/');
 }
 
-set_flash('success', 'Order status updated to ' . (ORDER_STATUS_LABELS[$status] ?? $status) . '.');
+set_flash('success', 'Order status updated to ' . order_status_label($status, $order['order_type']) . '.');
 redirect(BASE_URL . '/admin/orders/view.php?id=' . $orderId);

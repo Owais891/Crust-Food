@@ -32,12 +32,10 @@ $TABS = [
             ['key' => 'closing_time',        'label' => 'Closing Time',        'type' => 'time'],
         ],
     ],
-    'tax' => [
-        'label' => 'Tax & Charges',
-        'icon'  => 'fa-percent',
+    'delivery' => [
+        'label' => 'Delivery',
+        'icon'  => 'fa-truck',
         'fields'=> [
-            ['key' => 'tax_enabled',      'label' => 'Enable Tax',       'type' => 'toggle', 'hint' => 'Apply tax to new orders'],
-            ['key' => 'tax_percent',      'label' => 'Tax Percentage',   'type' => 'number', 'step' => '0.01', 'min' => '0', 'max' => '100'],
             ['key' => 'delivery_charge',  'label' => 'Delivery Charge',  'type' => 'number', 'step' => '0.01', 'min' => '0'],
         ],
     ],
@@ -209,7 +207,6 @@ require __DIR__ . '/../../includes/header.php';
         <div class="crust-card mt-3">
             <div class="card-header"><h5><i class="fa-solid fa-list-check me-2 text-warning"></i>Tips</h5></div>
             <div class="card-body fs-7">
-                <p class="mb-2"><i class="fa-solid fa-check text-success me-2"></i>Set <b>tax_enabled</b> off to skip tax on new orders.</p>
                 <p class="mb-2"><i class="fa-solid fa-check text-success me-2"></i>Delivery charge applies to delivery orders only.</p>
                 <p class="mb-0"><i class="fa-solid fa-check text-success me-2"></i>Opening / closing times are shown on the customer site.</p>
             </div>

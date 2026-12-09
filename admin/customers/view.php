@@ -29,7 +29,7 @@ $aggStmt = $pdo->prepare(
             COALESCE(SUM(total),0) AS total_spent,
             MAX(created_at) AS last_order_at
      FROM orders
-     WHERE customer_id = ? AND status != 'cancelled'"
+     WHERE customer_id = ? AND status IN ('completed','delivered')"
 );
 $aggStmt->execute([$id]);
 $agg = $aggStmt->fetch();
@@ -168,7 +168,7 @@ require __DIR__ . '/../../includes/header.php';
                                                 <?php echo e(PAYMENT_STATUS_LABELS[$o['payment_status']] ?? $o['payment_status']); ?>
                                             </span>
                                             <span class="badge-status badge-secondary ms-1">
-                                                <?php echo e(ORDER_STATUS_LABELS[$o['status']] ?? $o['status']); ?>
+                                                <?php echo e(order_status_label($o['status'], $o['order_type'])); ?>
                                             </span>
                                         </td>
                                         <td class="text-end">

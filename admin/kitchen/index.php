@@ -89,7 +89,7 @@ require __DIR__ . '/../../includes/header.php';
                                 <i class="fa-solid fa-clock"></i> <?php echo e($elapsedStr); ?>
                             </div>
                             <span class="badge-status badge-<?php echo ORDER_STATUS_COLORS[$o['status']] ?? 'secondary'; ?>">
-                                <?php echo e(ORDER_STATUS_LABELS[$o['status']] ?? $o['status']); ?>
+                                <?php echo e(order_status_label($o['status'], $o['order_type'])); ?>
                             </span>
                         </div>
                     </div>
@@ -136,16 +136,20 @@ require __DIR__ . '/../../includes/header.php';
                                 </button>
                             </form>
                         <?php elseif ($o['status'] === 'ready'): ?>
-                            <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/update_status.php">
-                                <?php echo csrf_field(); ?>
-                                <input type="hidden" name="order_id" value="<?php echo (int)$o['id']; ?>">
-                                <input type="hidden" name="status" value="completed">
-                                <input type="hidden" name="return" value="kitchen">
-                                <button type="submit" class="btn btn-success"
-                                        onclick="return confirm('Complete this order? Inventory will be deducted.');">
-                                    <i class="fa-solid fa-circle-check"></i> Complete
-                                </button>
-                            </form>
+                            <?php if ($o['order_type'] === 'delivery'): ?>
+                                <span class="badge-status badge-primary">Ready for Delivery</span>
+                            <?php else: ?>
+                                <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/update_status.php">
+                                    <?php echo csrf_field(); ?>
+                                    <input type="hidden" name="order_id" value="<?php echo (int)$o['id']; ?>">
+                                    <input type="hidden" name="status" value="completed">
+                                    <input type="hidden" name="return" value="kitchen">
+                                    <button type="submit" class="btn btn-success"
+                                            onclick="return confirm('Complete this order? Inventory will be deducted.');">
+                                        <i class="fa-solid fa-circle-check"></i> Complete
+                                    </button>
+                                </form>
+                            <?php endif; ?>
                         <?php endif; ?>
 
                         <a href="<?php echo BASE_URL; ?>/admin/orders/view.php?id=<?php echo (int)$o['id']; ?>"
@@ -206,15 +210,19 @@ require __DIR__ . '/../../includes/header.php';
                 <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Mark Ready</button>
             </form>`;
         } else if (o.status === 'ready') {
-            btn = `<form method="post" action="${updateUrl}">
-                ${csrf}
-                <input type="hidden" name="order_id" value="${o.id}">
-                <input type="hidden" name="status" value="completed">
-                <input type="hidden" name="return" value="kitchen">
-                <button type="submit" class="btn btn-success" onclick="return confirm('Complete this order? Inventory will be deducted.');">
-                    <i class="fa-solid fa-circle-check"></i> Complete
-                </button>
-            </form>`;
+            if (o.order_type === 'delivery') {
+                btn = '<span class="badge-status badge-primary">Ready for Delivery</span>';
+            } else {
+                btn = `<form method="post" action="${updateUrl}">
+                    ${csrf}
+                    <input type="hidden" name="order_id" value="${o.id}">
+                    <input type="hidden" name="status" value="completed">
+                    <input type="hidden" name="return" value="kitchen">
+                    <button type="submit" class="btn btn-success" onclick="return confirm('Complete this order? Inventory will be deducted.');">
+                        <i class="fa-solid fa-circle-check"></i> Complete
+                    </button>
+                </form>`;
+            }
         }
         return btn + `<a href="${viewUrl}" class="btn btn-outline-secondary"><i class="fa-solid fa-eye"></i></a>`;
     }
@@ -252,7 +260,7 @@ require __DIR__ . '/../../includes/header.php';
                     <div class="text-end">
                         <div class="kds-time"><i class="fa-solid fa-clock"></i> ${fmtElapsed(o.elapsed_seconds)}</div>
                         <span class="badge-status badge-${ORDER_STATUS_COLORS[o.status] || 'secondary'}">
-                            ${esc(ORDER_STATUS_LABELS[o.status] || o.status)}
+                            ${esc(o.status === 'ready' && o.order_type === 'delivery' ? 'Ready for Delivery' : (ORDER_STATUS_LABELS[o.status] || o.status))}
                         </span>
                     </div>
                 </div>

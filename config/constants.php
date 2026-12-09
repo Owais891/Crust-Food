@@ -13,7 +13,7 @@ define('COLOR_WHITE',     '#FFFFFF');
 // Order statuses
 define('ORDER_STATUSES', [
     'pending', 'confirmed', 'preparing', 'ready',
-    'out_for_delivery', 'completed', 'cancelled'
+    'out_for_delivery', 'completed', 'delivered', 'cancelled'
 ]);
 
 define('ORDER_STATUS_LABELS', [
@@ -23,6 +23,7 @@ define('ORDER_STATUS_LABELS', [
     'ready'            => 'Ready',
     'out_for_delivery' => 'Out for Delivery',
     'completed'        => 'Completed',
+    'delivered'        => 'Delivered',
     'cancelled'        => 'Cancelled',
 ]);
 
@@ -33,8 +34,20 @@ define('ORDER_STATUS_COLORS', [
     'ready'            => 'primary',
     'out_for_delivery' => 'info',
     'completed'        => 'success',
+    'delivered'        => 'success',
     'cancelled'        => 'danger',
 ]);
+
+function order_status_label(string $status, ?string $orderType = null): string
+{
+    if ($status === 'ready' && $orderType === 'delivery') {
+        return 'Ready for Delivery';
+    }
+    if ($status === 'completed' && $orderType === 'delivery') {
+        return 'Delivered';
+    }
+    return ORDER_STATUS_LABELS[$status] ?? ucfirst(str_replace('_', ' ', $status));
+}
 
 define('ORDER_TYPE_LABELS', [
     'dine_in'  => 'Dine-In',

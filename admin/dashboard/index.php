@@ -12,16 +12,16 @@ $pdo = db();
 $today = date('Y-m-d');
 $monthStart = date('Y-m-01');
 
-// Total sales (sum of completed orders)
-$totalSales = (float)$pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE status = 'completed'")->fetchColumn();
+// Sales include fulfilled orders only, counting each order once.
+$totalSales = (float)$pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE status IN ('completed','delivered')")->fetchColumn();
 
-// Today's revenue
-$todayRevenue = (float)$pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE DATE(created_at) = '$today' AND status != 'cancelled'")->fetchColumn();
+// Today's fulfilled sales
+$todayRevenue = (float)$pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE DATE(created_at) = '$today' AND status IN ('completed','delivered')")->fetchColumn();
 
 // Order counts
 $totalOrders    = count_rows('orders');
 $pendingOrders  = count_rows('orders', "status = 'pending'");
-$completedOrders= count_rows('orders', "status = 'completed'");
+$completedOrders= count_rows('orders', "status IN ('completed','delivered')");
 $cancelledOrders= count_rows('orders', "status = 'cancelled'");
 
 // People
@@ -31,7 +31,7 @@ $availableTables= count_rows('tables', "status = 'available'");
 $lowStockItems  = count_rows('inventory_items', "quantity <= min_quantity");
 
 // Monthly revenue + expenses
-$monthRevenue = (float)$pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE created_at >= '$monthStart' AND status != 'cancelled'")->fetchColumn();
+$monthRevenue = (float)$pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE created_at >= '$monthStart' AND status IN ('completed','delivered')")->fetchColumn();
 $totalExpenses = (float)$pdo->query("SELECT COALESCE(SUM(amount),0) FROM expenses")->fetchColumn();
 $estProfit = $totalSales - $totalExpenses;
 
@@ -41,7 +41,7 @@ $dailyLabels = []; $dailyData = [];
 for ($i = 6; $i >= 0; $i--) {
     $d = date('Y-m-d', strtotime("-$i day"));
     $dailyLabels[] = date('D', strtotime($d));
-    $rev = (float)$pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE DATE(created_at) = '$d' AND status != 'cancelled'")->fetchColumn();
+    $rev = (float)$pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE DATE(created_at) = '$d' AND status IN ('completed','delivered')")->fetchColumn();
     $dailyData[] = $rev;
 }
 // Monthly revenue (last 6 months)
@@ -50,7 +50,7 @@ for ($i = 5; $i >= 0; $i--) {
     $d = date('Y-m-01', strtotime("-$i month"));
     $monthlyLabels[] = date('M Y', strtotime($d));
     $end = date('Y-m-t', strtotime($d));
-    $rev = (float)$pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE created_at BETWEEN '$d' AND '$end 23:59:59' AND status != 'cancelled'")->fetchColumn();
+    $rev = (float)$pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE created_at BETWEEN '$d' AND '$end 23:59:59' AND status IN ('completed','delivered')")->fetchColumn();
     $monthlyData[] = $rev;
 }
 // Order status breakdown
@@ -61,7 +61,10 @@ foreach ($statusRows as $r) $statusData[$r['status']] = (int)$r['c'];
 
 // Top selling foods
 $topFoods = $pdo->query("SELECT fi.name, SUM(oi.quantity) qty
-                          FROM order_items oi JOIN food_items fi ON fi.id = oi.food_id
+                          FROM order_items oi
+                          JOIN food_items fi ON fi.id = oi.food_id
+                          JOIN orders o ON o.id = oi.order_id
+                          WHERE o.status IN ('completed','delivered')
                           GROUP BY oi.food_id ORDER BY qty DESC LIMIT 5")->fetchAll();
 $topFoodLabels = array_column($topFoods, 'name');
 $topFoodData    = array_column($topFoods, 'qty');
@@ -174,7 +177,7 @@ require __DIR__ . '/../../includes/header.php';
                 <div class="recent-order-item">
                     <div class="info">
                         <div class="order-no"><?php echo e($o['order_number']); ?>
-                            <span class="badge-status badge-<?php echo ORDER_STATUS_COLORS[$o['status']] ?? 'secondary'; ?>"><?php echo ORDER_STATUS_LABELS[$o['status']] ?? $o['status']; ?></span>
+                            <span class="badge-status badge-<?php echo ORDER_STATUS_COLORS[$o['status']] ?? 'secondary'; ?>"><?php echo e(order_status_label($o['status'], $o['order_type'])); ?></span>
                         </div>
                         <div class="order-meta"><?php echo e($o['customer_name'] ?? 'Walk-in'); ?> &middot; <?php echo ORDER_TYPE_LABELS[$o['order_type']] ?? $o['order_type']; ?> &middot; <?php echo fmt_datetime($o['created_at']); ?></div>
                     </div>

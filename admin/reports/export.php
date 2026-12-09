@@ -50,14 +50,13 @@ switch ($type) {
         $r = report_sales($pdo, $from, $to);
         fputcsv($out, ['Sales Report', '', "From: $from", "To: $to"]);
         fputcsv($out, []);
-        fputcsv($out, ['Date', 'Orders', 'Gross', 'Discount', 'Tax', 'Delivery', 'Net Total']);
+        fputcsv($out, ['Date', 'Orders', 'Gross', 'Discount', 'Delivery', 'Net Total']);
         foreach ($r['rows'] as $row) {
             fputcsv($out, [
                 $row['d'],
                 (int)$row['order_count'],
                 $row['gross'],
                 $row['discount'],
-                $row['tax'],
                 $row['delivery'],
                 $row['total'],
             ]);
@@ -67,7 +66,6 @@ switch ($type) {
             (int)$r['totals']['orders'],
             $r['totals']['gross'],
             $r['totals']['discount'],
-            $r['totals']['tax'],
             $r['totals']['delivery'],
             $r['totals']['total'],
         ]);
@@ -79,7 +77,7 @@ switch ($type) {
                        'Type: ' . ($orderType ?: 'All'),
                        'Status: ' . ($orderStat ?: 'All')]);
         fputcsv($out, []);
-        fputcsv($out, ['Order #', 'Date', 'Customer', 'Phone', 'Type', 'Items', 'Subtotal', 'Discount', 'Tax', 'Delivery', 'Total', 'Payment Method', 'Payment Status', 'Order Status']);
+        fputcsv($out, ['Order #', 'Date', 'Customer', 'Phone', 'Type', 'Items', 'Subtotal', 'Discount', 'Delivery', 'Total', 'Payment Method', 'Payment Status', 'Order Status']);
         foreach ($r['rows'] as $o) {
             fputcsv($out, [
                 $o['order_number'],
@@ -90,7 +88,6 @@ switch ($type) {
                 (int)$o['items_count'],
                 $o['subtotal'],
                 $o['discount'],
-                $o['tax'],
                 $o['delivery_charge'],
                 $o['total'],
                 $o['payment_method'] ?? '',
@@ -206,7 +203,6 @@ switch ($type) {
         fputcsv($out, ['Gross Sales',        $r['gross']]);
         fputcsv($out, ['Less: Discounts',   -$r['discount']]);
         fputcsv($out, ['Net Sales',          $r['net_sales']]);
-        fputcsv($out, ['Add: Tax',           $r['tax']]);
         fputcsv($out, ['Add: Delivery',      $r['delivery']]);
         fputcsv($out, ['Total Revenue',      $r['total_rev']]);
         fputcsv($out, ['Less: Refunds',     -$r['refunds']]);

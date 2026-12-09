@@ -4,13 +4,14 @@
  *
  * Sets appropriate timestamps (picked_up_at / delivered_at).
  * Inserts a delivery_assignments record.
- * If status='delivered', also updates the linked order.status='completed'.
+ * If status='delivered', also updates the linked order.status='delivered'.
  * If status='failed', requires a note (reason).
  */
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
 require_once __DIR__ . '/../../includes/auth_check.php';
+require_once __DIR__ . '/../../includes/inventory_functions.php';
 
 /* Permission: delivery.manage OR role 'delivery_staff' */
 $canManage = can('delivery.manage');
@@ -54,6 +55,19 @@ if ($status === 'failed' && $note === '') {
 }
 
 $pdo = db();
+$order = find('orders', $delivery['order_id']);
+if (!$order) {
+    set_flash('error', 'The order linked to this delivery could not be found.');
+    redirect(BASE_URL . '/admin/delivery/view.php?id=' . $deliveryId);
+}
+
+if ($status === 'delivered' && (int)$order['inventory_deducted'] === 0) {
+    $inventoryResult = deduct_inventory_for_order((int)$order['id']);
+    if (!$inventoryResult['success']) {
+        set_flash('error', 'Could not complete delivery: ' . $inventoryResult['message']);
+        redirect(BASE_URL . '/admin/delivery/view.php?id=' . $deliveryId);
+    }
+}
 
 try {
     $pdo->beginTransaction();
@@ -95,32 +109,28 @@ try {
     ]);
 
     // Update linked order if delivered or failed
-    $order = find('orders', $delivery['order_id']);
-    if ($order) {
-        if ($status === 'delivered') {
-            $pdo->prepare("UPDATE orders SET status = 'completed', updated_at = NOW() WHERE id = ?")
-                ->execute([$order['id']]);
-            $pdo->prepare(
-                "INSERT INTO order_status_history (order_id, status, note, changed_by, created_at)
-                 VALUES (?, 'completed', ?, ?, NOW())"
-            )->execute([
-                $order['id'],
-                'Delivery completed',
-                $_SESSION['user_id'] ?? null,
-            ]);
-        } elseif ($status === 'failed') {
-            // Mark order as cancelled with reason
-            $pdo->prepare("UPDATE orders SET status = 'cancelled', cancel_reason = ?, updated_at = NOW() WHERE id = ?")
-                ->execute(['Delivery failed: ' . $note, $order['id']]);
-            $pdo->prepare(
-                "INSERT INTO order_status_history (order_id, status, note, changed_by, created_at)
-                 VALUES (?, 'cancelled', ?, ?, NOW())"
-            )->execute([
-                $order['id'],
-                'Delivery failed: ' . $note,
-                $_SESSION['user_id'] ?? null,
-            ]);
-        }
+    if ($status === 'delivered') {
+        $pdo->prepare("UPDATE orders SET status = 'delivered', updated_at = NOW() WHERE id = ?")
+            ->execute([$order['id']]);
+        $pdo->prepare(
+            "INSERT INTO order_status_history (order_id, status, note, changed_by, created_at)
+             VALUES (?, 'delivered', ?, ?, NOW())"
+        )->execute([
+            $order['id'],
+            'Delivery completed',
+            $_SESSION['user_id'] ?? null,
+        ]);
+    } elseif ($status === 'failed') {
+        $pdo->prepare("UPDATE orders SET status = 'cancelled', cancel_reason = ?, updated_at = NOW() WHERE id = ?")
+            ->execute(['Delivery failed: ' . $note, $order['id']]);
+        $pdo->prepare(
+            "INSERT INTO order_status_history (order_id, status, note, changed_by, created_at)
+             VALUES (?, 'cancelled', ?, ?, NOW())"
+        )->execute([
+            $order['id'],
+            'Delivery failed: ' . $note,
+            $_SESSION['user_id'] ?? null,
+        ]);
     }
 
     $pdo->commit();

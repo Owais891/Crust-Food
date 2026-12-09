@@ -19,7 +19,7 @@ if (!$id) {
 
 /* Delivery with order & rider info */
 $stmt = $pdo->prepare(
-    "SELECT d.*, o.order_number, o.customer_name, o.customer_phone, o.total AS order_total,
+    "SELECT d.*, o.order_number, o.customer_name, o.customer_phone, o.order_type, o.total AS order_total,
             o.status AS order_status, o.created_at AS order_created_at, o.payment_status,
             e.name AS rider_name, e.phone AS rider_phone
      FROM deliveries d
@@ -254,9 +254,9 @@ require __DIR__ . '/../../includes/header.php';
                 <table class="table table-sm table-borderless mb-0">
                     <tr><td class="text-muted">Order Total</td><td class="fw-700"><?php echo money($delivery['order_total']); ?></td></tr>
                     <tr><td class="text-muted">Order Status</td><td>
-                        <?php $orderColors = ['pending'=>'secondary','confirmed'=>'info','preparing'=>'warning','ready'=>'primary','out_for_delivery'=>'info','completed'=>'success','cancelled'=>'danger']; ?>
+                        <?php $orderColors = ['pending'=>'secondary','confirmed'=>'info','preparing'=>'warning','ready'=>'primary','out_for_delivery'=>'info','completed'=>'success','delivered'=>'success','cancelled'=>'danger']; ?>
                         <span class="badge-status badge-<?php echo $orderColors[$delivery['order_status']] ?? 'secondary'; ?>">
-                            <?php echo e(ORDER_STATUS_LABELS[$delivery['order_status']] ?? $delivery['order_status']); ?>
+                            <?php echo e(order_status_label($delivery['order_status'], $delivery['order_type'])); ?>
                         </span>
                     </td></tr>
                     <tr><td class="text-muted">Payment</td><td>

@@ -62,6 +62,12 @@ The poster's prices for Crown Crust, Calzone, Labnani and Spicy Chicken Wings
 were not legible enough to enter safely; those items are omitted until the
 restaurant verifies their prices.
 
+For an existing installation, back up the database and run
+`database/order_tax_and_delivery_status.sql` once in phpMyAdmin. Do not
+re-import `database/database.sql` into an existing installation because it
+recreates tables. The migration disables the unused legacy tax settings,
+preserves historical order amounts, and adds the Delivered order status.
+
 ### 6. Configure Database Connection (if needed)
 
 If your MySQL has a different password, edit `config/database.php`:
@@ -118,11 +124,12 @@ All settings are editable via Admin Panel → Settings, or directly in the `sett
 | restaurant_name | CRUST FOOD | Restaurant name |
 | currency | PKR | Currency code |
 | currency_symbol | Rs | Display symbol |
-| tax_percent | 5.00 | Tax percentage |
-| tax_enabled | 1 | Enable/disable tax |
 | delivery_charge | 150.00 | Delivery fee |
 | opening_time | 11:00 | Opening hour |
 | closing_time | 23:59 | Closing hour |
+
+The legacy `tax_percent` and `tax_enabled` keys are retained only for
+compatibility. New orders do not include tax.
 
 ---
 

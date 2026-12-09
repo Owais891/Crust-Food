@@ -101,15 +101,20 @@ require __DIR__ . '/header.php';
                                     <div class="col-md-2 p-3 text-md-center">
                                         <div style="font-size:11px;color:#999;text-transform:uppercase;font-weight:600;">Status</div>
                                         <span class="badge-status badge-<?php echo e($statusColor); ?>">
-                                            <?php echo e(ORDER_STATUS_LABELS[$o['status']] ?? ucfirst($o['status'])); ?>
+                                            <?php echo e(order_status_label($o['status'], $o['order_type'])); ?>
                                         </span>
                                     </div>
 
                                     <!-- Track button -->
                                     <div class="col-md-1 p-3 text-end">
-                                        <a href="<?php echo BASE_URL; ?>/customer/tracking.php?id=<?php echo (int)$o['id']; ?>" class="btn-crust btn-sm" aria-label="Track order <?php echo e($o['order_number']); ?>" style="padding:8px 12px;">
-                                            <i class="fa-solid fa-location-arrow" aria-hidden="true"></i>
-                                        </a>
+                                        <div class="d-flex gap-1 justify-content-end">
+                                            <a href="<?php echo BASE_URL; ?>/customer/receipt.php?id=<?php echo (int)$o['id']; ?>" class="btn-outline-crust btn-sm" aria-label="View receipt for order <?php echo e($o['order_number']); ?>" style="padding:8px 10px;">
+                                                <i class="fa-solid fa-receipt" aria-hidden="true"></i>
+                                            </a>
+                                            <a href="<?php echo BASE_URL; ?>/customer/tracking.php?id=<?php echo (int)$o['id']; ?>" class="btn-crust btn-sm" aria-label="Track order <?php echo e($o['order_number']); ?>" style="padding:8px 10px;">
+                                                <i class="fa-solid fa-location-arrow" aria-hidden="true"></i>
+                                            </a>
+                                        </div>
                                     </div>
                                 </div>
                             </div>

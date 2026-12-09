@@ -108,10 +108,8 @@ if (!empty($_SESSION['cart'])) {
     }
 }
 
-$taxPct         = (float)setting('tax_percent', 0);
 $deliveryCharge = (float)setting('delivery_charge', 0);
-$tax            = round($subtotal * $taxPct / 100, 2);
-$total          = $subtotal + $tax + $deliveryCharge;
+$total          = $subtotal + $deliveryCharge;
 
 $page_title = 'Cart';
 $active_page = 'cart';
@@ -280,7 +278,6 @@ require __DIR__ . '/header.php';
                         </div>
                         <div class="card-body">
                             <div class="d-flex justify-content-between mb-2"><span style="color:#777;">Subtotal</span><span style="font-weight:600;"><?php echo money($subtotal); ?></span></div>
-                            <div class="d-flex justify-content-between mb-2"><span style="color:#777;">Tax (<?php echo $taxPct; ?>%)</span><span style="font-weight:600;"><?php echo money($tax); ?></span></div>
                             <div class="d-flex justify-content-between mb-2"><span style="color:#777;">Delivery Charge</span><span style="font-weight:600;"><?php echo money($deliveryCharge); ?></span></div>
                             <hr>
                             <div class="d-flex justify-content-between align-items-center mb-3">

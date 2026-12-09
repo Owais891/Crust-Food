@@ -87,29 +87,31 @@ The dashboard is the first page after login. It shows:
 4. Fill in order details:
    - **Order Type**: Dine-In, Takeaway, or Delivery
    - **Table**: select if Dine-In
-   - **Delivery Address**: if Delivery
+   - **Street Address and City or Village**: if Delivery
    - **Customer Name & Phone**
    - **Special Instructions** (optional)
-   - **Discount** (fixed amount or percent)
    - **Payment Method**
-5. The subtotal, tax, delivery charge, and total update live
+5. The subtotal, delivery charge (for delivery orders), and total update live. No tax or discount is added to new orders.
 6. Click **Create Order**
 
 ### View & Update Order Status
 1. Go to **Orders** → click **View** on any order
-2. See full order details, items, totals, payment info, status timeline
+2. See full order details, items, totals, payment info, and status timeline
 3. Click status buttons to advance:
-   - Pending → Confirmed → Preparing → Ready → Completed
-4. To cancel: click **Cancel**, enter a reason
+   - Delivery: Pending → Confirmed → Preparing → Ready for Delivery → Out for Delivery → Delivered
+   - Dine-in / takeaway: Pending → Confirmed → Preparing → Ready → Completed
+4. Customer orders include a secure, printable receipt link.
+5. To cancel: click **Cancel**, enter a reason
 
 ### Order Status Flow
 ```
-Pending → Confirmed → Preparing → Ready → Completed
-                ↓
-            Cancelled (with reason)
+Delivery: Pending → Confirmed → Preparing → Ready for Delivery → Out for Delivery → Delivered
+Dine-in / takeaway: Pending → Confirmed → Preparing → Ready → Completed
+                                      ↓
+                              Cancelled (with reason)
 ```
 
-> **Important**: When an order is marked **Completed**, the system automatically deducts ingredients from inventory based on configured recipes.
+> **Important**: Ingredients are deducted from inventory when an order is completed or delivered.
 
 ### Print Receipt
 - On the order view page, click **Print Receipt**
@@ -436,7 +438,7 @@ When marked **Delivered**, the linked order is automatically set to **Completed*
 1. Go to **Settings**
 2. Four tabs:
    - **General**: restaurant name, tagline, currency, hours, footer text
-   - **Tax & Charges**: enable tax, tax %, delivery charge
+   - **Delivery**: delivery charge
    - **Contact**: phone, email, address
    - **Social Media**: Facebook, Instagram, Twitter URLs
 3. Make changes → **Save**

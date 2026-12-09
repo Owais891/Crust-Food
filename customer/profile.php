@@ -80,11 +80,11 @@ $stmt = $pdo->prepare("SELECT COUNT(*) AS c FROM orders WHERE customer_id = ?");
 $stmt->execute([$_SESSION['customer_id']]);
 $totalOrders = (int)$stmt->fetch()['c'];
 
-$stmt = $pdo->prepare("SELECT COALESCE(SUM(total),0) AS s FROM orders WHERE customer_id = ? AND status <> 'cancelled'");
+$stmt = $pdo->prepare("SELECT COALESCE(SUM(total),0) AS s FROM orders WHERE customer_id = ? AND status IN ('completed','delivered')");
 $stmt->execute([$_SESSION['customer_id']]);
 $totalSpent = (float)$stmt->fetch()['s'];
 
-$stmt = $pdo->prepare("SELECT COUNT(*) AS c FROM orders WHERE customer_id = ? AND status = 'completed'");
+$stmt = $pdo->prepare("SELECT COUNT(*) AS c FROM orders WHERE customer_id = ? AND status IN ('completed','delivered')");
 $stmt->execute([$_SESSION['customer_id']]);
 $completedOrders = (int)$stmt->fetch()['c'];
 

@@ -40,7 +40,7 @@ if (!function_exists('report_date_range')) {
 
 if (!function_exists('report_sales')) {
     /**
-     * Sales report: orders grouped by date (excluding cancelled).
+     * Sales report: completed and delivered orders grouped by date.
      * Returns ['rows' => [...], 'labels' => [...], 'data' => [...], 'totals' => [...]]
      */
     function report_sales(PDO $pdo, $from, $to)
@@ -51,11 +51,10 @@ if (!function_exists('report_sales')) {
                        COALESCE(SUM(CASE WHEN discount_type = 'percent'
                                           THEN subtotal * discount / 100
                                           ELSE discount END),0) AS discount,
-                       COALESCE(SUM(tax),0)             AS tax,
                        COALESCE(SUM(delivery_charge),0) AS delivery,
                        COALESCE(SUM(total),0)           AS total
                   FROM orders
-                 WHERE status <> 'cancelled'
+                 WHERE status IN ('completed', 'delivered')
                    AND DATE(created_at) BETWEEN ? AND ?
                  GROUP BY DATE(created_at)
                  ORDER BY DATE(created_at) ASC";
@@ -76,7 +75,6 @@ if (!function_exists('report_sales')) {
             'orders'    => 0,
             'gross'     => 0.0,
             'discount'  => 0.0,
-            'tax'       => 0.0,
             'delivery'  => 0.0,
             'total'     => 0.0,
         ];
@@ -84,7 +82,6 @@ if (!function_exists('report_sales')) {
             $totals['orders']   += (int)$r['order_count'];
             $totals['gross']    += (float)$r['gross'];
             $totals['discount'] += (float)$r['discount'];
-            $totals['tax']      += (float)$r['tax'];
             $totals['delivery'] += (float)$r['delivery'];
             $totals['total']    += (float)$r['total'];
         }
@@ -167,7 +164,7 @@ if (!function_exists('report_food_sales')) {
                   JOIN food_items fi ON fi.id = oi.food_id
                   LEFT JOIN categories c ON c.id = fi.category_id
                   JOIN orders o ON o.id = oi.order_id
-                 WHERE o.status <> 'cancelled'
+                 WHERE o.status IN ('completed', 'delivered')
                    AND DATE(o.created_at) BETWEEN ? AND ?
                  GROUP BY oi.food_id
                  ORDER BY qty_sold DESC, revenue DESC
@@ -316,18 +313,17 @@ if (!function_exists('report_profit_loss')) {
      */
     function report_profit_loss(PDO $pdo, $from, $to)
     {
-        // Sales figures from orders (exclude cancelled)
+        // Revenue figures include completed and delivered orders only.
         $sql = "SELECT
                     COALESCE(SUM(subtotal),0) AS gross,
                     COALESCE(SUM(CASE WHEN discount_type = 'percent'
                                        THEN subtotal * discount / 100
                                        ELSE discount END),0) AS discount,
-                    COALESCE(SUM(tax),0)             AS tax,
                     COALESCE(SUM(delivery_charge),0) AS delivery,
                     COALESCE(SUM(total),0)           AS total,
                     COUNT(*)                         AS orders
                   FROM orders
-                 WHERE status <> 'cancelled'
+                 WHERE status IN ('completed', 'delivered')
                    AND DATE(created_at) BETWEEN ? AND ?";
         $stmt = $pdo->prepare($sql);
         $stmt->execute([$from, $to]);
@@ -354,7 +350,6 @@ if (!function_exists('report_profit_loss')) {
         $gross      = (float)$sales['gross'];
         $discount   = (float)$sales['discount'];
         $netSales   = $gross - $discount;
-        $tax        = (float)$sales['tax'];
         $delivery   = (float)$sales['delivery'];
         $totalRev   = (float)$sales['total'];
         $netProfit  = $totalRev - $refunds - $expenses;
@@ -364,7 +359,6 @@ if (!function_exists('report_profit_loss')) {
             'gross'     => $gross,
             'discount'  => $discount,
             'net_sales' => $netSales,
-            'tax'       => $tax,
             'delivery'  => $delivery,
             'total_rev' => $totalRev,
             'refunds'   => $refunds,

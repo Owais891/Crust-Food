@@ -197,7 +197,7 @@ if ($type === 'sales'):
                 <table class="table-crust">
                     <thead><tr>
                         <th>Date</th><th>Orders</th><th>Gross</th><th>Discount</th>
-                        <th>Tax</th><th>Delivery</th><th>Net Total</th>
+                        <th>Delivery</th><th>Net Total</th>
                     </tr></thead>
                     <tbody>
                         <?php foreach ($r['rows'] as $row): ?>
@@ -206,7 +206,6 @@ if ($type === 'sales'):
                                 <td><?php echo (int)$row['order_count']; ?></td>
                                 <td><?php echo money($row['gross']); ?></td>
                                 <td><?php echo money($row['discount']); ?></td>
-                                <td><?php echo money($row['tax']); ?></td>
                                 <td><?php echo money($row['delivery']); ?></td>
                                 <td class="fw-600"><?php echo money($row['total']); ?></td>
                             </tr>
@@ -216,7 +215,6 @@ if ($type === 'sales'):
                             <td><?php echo (int)$r['totals']['orders']; ?></td>
                             <td><?php echo money($r['totals']['gross']); ?></td>
                             <td><?php echo money($r['totals']['discount']); ?></td>
-                            <td><?php echo money($r['totals']['tax']); ?></td>
                             <td><?php echo money($r['totals']['delivery']); ?></td>
                             <td><?php echo money($r['totals']['total']); ?></td>
                         </tr>
@@ -266,8 +264,8 @@ elseif ($type === 'orders'):
     <?php foreach (ORDER_STATUSES as $s): ?>
         <div class="col-md-3 col-sm-6">
             <div class="stat-card">
-                <div class="stat-icon bg-<?php echo ['pending'=>'yellow','confirmed'=>'blue','preparing'=>'red','ready'=>'blue','out_for_delivery'=>'purple','completed'=>'green','cancelled'=>'red'][$s] ?? 'yellow'; ?>-soft">
-                    <i class="fa-solid <?php echo ['pending'=>'fa-hourglass','confirmed'=>'fa-check','preparing'=>'fa-utensils','ready'=>'fa-bell','out_for_delivery'=>'fa-motorcycle','completed'=>'fa-circle-check','cancelled'=>'fa-ban'][$s] ?? 'fa-circle'; ?>"></i>
+                <div class="stat-icon bg-<?php echo ['pending'=>'yellow','confirmed'=>'blue','preparing'=>'red','ready'=>'blue','out_for_delivery'=>'purple','completed'=>'green','delivered'=>'green','cancelled'=>'red'][$s] ?? 'yellow'; ?>-soft">
+                    <i class="fa-solid <?php echo ['pending'=>'fa-hourglass','confirmed'=>'fa-check','preparing'=>'fa-utensils','ready'=>'fa-bell','out_for_delivery'=>'fa-motorcycle','completed'=>'fa-circle-check','delivered'=>'fa-circle-check','cancelled'=>'fa-ban'][$s] ?? 'fa-circle'; ?>"></i>
                 </div>
                 <div class="stat-info">
                     <p class="stat-value"><?php echo (int)$r['status_counts'][$s]; ?></p>
@@ -307,7 +305,7 @@ elseif ($type === 'orders'):
                                         <?php echo e(PAYMENT_STATUS_LABELS[$o['payment_status']] ?? $o['payment_status']); ?>
                                     </span>
                                 </td>
-                                <td><span class="badge-status badge-<?php echo ORDER_STATUS_COLORS[$o['status']] ?? 'secondary'; ?>"><?php echo e(ORDER_STATUS_LABELS[$o['status']] ?? $o['status']); ?></span></td>
+                                <td><span class="badge-status badge-<?php echo ORDER_STATUS_COLORS[$o['status']] ?? 'secondary'; ?>"><?php echo e(order_status_label($o['status'], $o['order_type'])); ?></span></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -681,10 +679,6 @@ elseif ($type === 'pl'):
                 <tr style="background:#fafafa;font-weight:700;">
                     <td>Net Sales</td>
                     <td class="text-end"><?php echo money($r['net_sales']); ?></td>
-                </tr>
-                <tr>
-                    <td>Add: Tax Collected</td>
-                    <td class="text-end"><?php echo money($r['tax']); ?></td>
                 </tr>
                 <tr>
                     <td>Add: Delivery Charges</td>

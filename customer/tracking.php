@@ -2,8 +2,8 @@
 /**
  * CRUST FOOD - Order tracking page.
  *
- * Works for both logged-in customers (via ?id=X) and guests (via
- * ?number=ORD-...). Falls back to a search form when no params given.
+ * Logged-in customers can track their own orders by id; guests can use
+ * the existing order-number flow. Falls back to a search form otherwise.
  */
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
@@ -17,24 +17,26 @@ $error = '';
 
 /* ---- Resolve the order to track ---- */
 if (isset($_GET['id']) && (int)$_GET['id'] > 0) {
-    $stmt = $pdo->prepare("SELECT * FROM orders WHERE id = ?");
-    $stmt->execute([(int)$_GET['id']]);
-    $order = $stmt->fetch();
-    if ($order) {
-        // If logged-in customer, must own it. Guests can still see via id.
-        if (is_customer_logged_in() && (int)$order['customer_id'] !== (int)($_SESSION['customer_id'] ?? 0)) {
-            $error = 'This order does not belong to your account.';
-            $order = null;
-        }
+    if (!is_customer_logged_in()) {
+        $error = 'Please log in to track an order from your account.';
     } else {
-        $error = 'No order found with that ID.';
+        $stmt = $pdo->prepare("SELECT * FROM orders WHERE id = ? AND customer_id = ?");
+        $stmt->execute([(int)$_GET['id'], (int)$_SESSION['customer_id']]);
+        $order = $stmt->fetch();
+        if (!$order) {
+            $error = 'No order found in your account with that ID.';
+        }
     }
 } elseif (isset($_GET['number']) && trim($_GET['number']) !== '') {
     $stmt = $pdo->prepare("SELECT * FROM orders WHERE order_number = ?");
     $stmt->execute([trim($_GET['number'])]);
     $order = $stmt->fetch();
+    if ($order && is_customer_logged_in() && (int)$order['customer_id'] !== (int)($_SESSION['customer_id'] ?? 0)) {
+        $error = 'This order does not belong to your account.';
+        $order = null;
+    }
     if (!$order) {
-        $error = 'No order found with number "' . e(trim($_GET['number'])) . '".';
+        $error = $error !== '' ? $error : 'No order found with number "' . e(trim($_GET['number'])) . '".';
     }
 }
 
@@ -64,9 +66,15 @@ if ($order) {
 }
 
 /* ---- Timeline steps ---- */
-$timelineSteps = ['pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery', 'completed'];
-$currentIdx = $order ? array_search($order['status'], $timelineSteps, true) : false;
+$timelineSteps = $order && $order['order_type'] !== 'delivery'
+    ? ['pending', 'confirmed', 'preparing', 'ready', 'completed']
+    : ['pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery', 'delivered'];
+$legacyDeliveryComplete = $order && $order['order_type'] === 'delivery' && $order['status'] === 'completed';
+$currentIdx = $order
+    ? ($legacyDeliveryComplete ? count($timelineSteps) - 1 : array_search($order['status'], $timelineSteps, true))
+    : false;
 $isCancelled = $order && $order['status'] === 'cancelled';
+$isComplete = $order && in_array($order['status'], ['completed', 'delivered'], true);
 
 /* Estimated time: 45 min prep + 15 min for delivery if applicable,
    minus the minutes elapsed since the order was placed. */
@@ -155,16 +163,16 @@ require __DIR__ . '/header.php';
                                     <?php if ($isCancelled): ?>
                                         <span style="color:var(--crust-danger);">Cancelled</span>
                                     <?php else: ?>
-                                        <?php echo e(ORDER_STATUS_LABELS[$order['status']] ?? ucfirst($order['status'])); ?>
+                                        <?php echo e(order_status_label($order['status'], $order['order_type'])); ?>
                                     <?php endif; ?>
                                 </div>
-                                <?php if (!$isCancelled && $order['status'] !== 'completed'): ?>
+                                <?php if (!$isCancelled && !$isComplete): ?>
                                     <div style="font-size:13px;color:#777;">
                                         <i class="fa-solid fa-clock me-1" style="color:var(--crust-yellow-dark);"></i>
                                         Estimated time: ~<?php echo $estimatedMinutes; ?> minutes from order placed
                                     </div>
-                                <?php elseif ($order['status'] === 'completed'): ?>
-                                    <div style="font-size:13px;color:var(--crust-success);"><i class="fa-solid fa-circle-check me-1"></i> Order completed. Thank you!</div>
+                                <?php elseif ($isComplete): ?>
+                                    <div style="font-size:13px;color:var(--crust-success);"><i class="fa-solid fa-circle-check me-1"></i> Order delivered. Thank you!</div>
                                 <?php endif; ?>
                             </div>
 
@@ -182,12 +190,15 @@ require __DIR__ . '/header.php';
                                     <?php foreach ($timelineSteps as $i => $step):
                                         $done = $i <= $currentIdx;
                                         $isCurrent = $i === $currentIdx;
-                                        $skipDelivery = $step === 'out_for_delivery' && $order['order_type'] !== 'delivery';
-                                        if ($skipDelivery) continue;
                                         $historyForStep = null;
-                                        foreach ($history as $h) { if ($h['status'] === $step) { $historyForStep = $h; break; } }
+                                        foreach ($history as $h) {
+                                            if ($h['status'] === $step || ($legacyDeliveryComplete && $step === 'delivered' && $h['status'] === 'completed')) {
+                                                $historyForStep = $h;
+                                                break;
+                                            }
+                                        }
                                         $label = ORDER_STATUS_LABELS[$step] ?? ucfirst($step);
-                                        if ($step === 'ready' && $order['order_type'] === 'delivery') $label = 'Ready for Pickup';
+                                        if ($step === 'ready' && $order['order_type'] === 'delivery') $label = 'Ready for Delivery';
                                     ?>
                                         <li<?php echo $isCurrent ? ' aria-current="step"' : ''; ?> style="display:flex;gap:14px;padding-bottom:18px;position:relative;">
                                             <!-- connector -->
@@ -328,7 +339,6 @@ require __DIR__ . '/header.php';
                         </div>
                         <div class="card-body" style="font-size:13px;">
                             <div class="d-flex justify-content-between mb-1"><span style="color:#777;">Subtotal</span><span><?php echo money($order['subtotal']); ?></span></div>
-                            <div class="d-flex justify-content-between mb-1"><span style="color:#777;">Tax</span><span><?php echo money($order['tax']); ?></span></div>
                             <?php if ((float)$order['delivery_charge'] > 0): ?>
                                 <div class="d-flex justify-content-between mb-1"><span style="color:#777;">Delivery</span><span><?php echo money($order['delivery_charge']); ?></span></div>
                             <?php endif; ?>

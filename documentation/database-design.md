@@ -142,11 +142,11 @@ Customer accounts for the public website.
 | subtotal | DECIMAL(10,2) | |
 | discount | DECIMAL(10,2) | |
 | discount_type | ENUM | fixed, percent |
-| tax | DECIMAL(10,2) | |
+| tax | DECIMAL(10,2) | Legacy field retained for historical records; new orders store 0 |
 | total | DECIMAL(10,2) | Final total |
 | payment_method | VARCHAR(40) | |
 | payment_status | ENUM | pending, paid, failed, refunded |
-| status | ENUM | pending, confirmed, preparing, ready, out_for_delivery, completed, cancelled |
+| status | ENUM | pending, confirmed, preparing, ready, out_for_delivery, completed, delivered, cancelled |
 | cancel_reason | VARCHAR(255) | |
 | special_instructions | TEXT | |
 | inventory_deducted | TINYINT(1) | Prevents double deduction |
@@ -366,4 +366,6 @@ The database includes:
 - 2 suppliers
 - 5 employees
 - 8 expense categories
-- Restaurant settings (PKR currency, 5% tax, Rs 150 delivery)
+- Restaurant settings (PKR currency, tax disabled, Rs 150 delivery)
+
+The `orders.tax` column and old tax setting keys remain for backward compatibility with historical orders. New orders store zero tax, and tax is not included in totals or displayed in receipts and reports. Existing installations should apply `database/order_tax_and_delivery_status.sql`.
