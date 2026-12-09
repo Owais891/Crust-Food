@@ -124,7 +124,8 @@ function food_size_options(PDO $pdo, $foodId)
 /** Identify bundled food photography that is shared across multiple menu items. */
 function is_bundled_food_image($filename)
 {
-    return in_array((string)$filename, [
+    $filename = (string)$filename;
+    return strpos($filename, 'menu-') === 0 || in_array($filename, [
         'burger.jpg',
         'chicken.jpg',
         'fries.jpg',

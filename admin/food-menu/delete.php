@@ -34,7 +34,7 @@ try {
     $stmt->execute([$id]);
 
     // Remove image file if any
-    if (!empty($item['image'])) {
+    if (!empty($item['image']) && !is_bundled_food_image($item['image'])) {
         $old = ROOT_PATH . '/uploads/food/' . $item['image'];
         if (is_file($old)) @unlink($old);
     }

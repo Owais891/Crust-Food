@@ -141,6 +141,66 @@ JOIN `categories` c ON c.name = m.category
 LEFT JOIN `food_items` existing ON existing.category_id = c.id AND existing.name = m.name
 WHERE existing.id IS NULL;
 
+-- Assign a distinct bundled photograph to every active and retained starter product.
+UPDATE `food_items` f
+JOIN `categories` c ON c.id = f.category_id
+JOIN (
+  SELECT 'Burgers' category,'Patty Burger' product,'menu-patty-burger.jpg' image
+  UNION ALL SELECT 'Burgers','Zinger Burger','menu-zinger-burger.jpg'
+  UNION ALL SELECT 'Burgers','Special Burger','menu-special-burger.jpg'
+  UNION ALL SELECT 'Burgers','Tower Burger','menu-tower-burger.jpg'
+  UNION ALL SELECT 'Burgers','Mighty Burger','menu-mighty-burger.jpg'
+  UNION ALL SELECT 'Burgers','Classic Beef Burger','menu-classic-beef-burger.png'
+  UNION ALL SELECT 'Burgers','Chicken Cheese Burger','menu-chicken-cheese-burger.jpg'
+  UNION ALL SELECT 'Burgers','Double Decker Burger','menu-double-decker-burger.jpg'
+  UNION ALL SELECT 'Pizza','Crust House Special','menu-crust-house-special-pizza.jpg'
+  UNION ALL SELECT 'Pizza','Chicken Tikka','menu-chicken-tikka-pizza.jpg'
+  UNION ALL SELECT 'Pizza','Hot & Spicy','menu-hot-spicy-pizza.jpg'
+  UNION ALL SELECT 'Pizza','Malai Boti','menu-malai-boti-pizza.jpg'
+  UNION ALL SELECT 'Pizza','Cheese Lava','menu-cheese-lava-pizza.jpg'
+  UNION ALL SELECT 'Pizza','Fajita','menu-fajita-pizza.jpg'
+  UNION ALL SELECT 'Pizza','Extra Topping','menu-extra-topping-pizza.png'
+  UNION ALL SELECT 'Pizza','Margherita Pizza','menu-margherita-pizza.jpg'
+  UNION ALL SELECT 'Pizza','Pepperoni Pizza','menu-pepperoni-pizza.jpg'
+  UNION ALL SELECT 'Pizza','BBQ Chicken Pizza','menu-bbq-chicken-pizza.jpg'
+  UNION ALL SELECT 'Pasta','Al Farido Pasta','menu-al-farido-pasta.jpg'
+  UNION ALL SELECT 'Pasta','Crust House Special Pasta','menu-crust-house-special-pasta.jpg'
+  UNION ALL SELECT 'Shawarma','Shawarma','menu-shawarma.jpg'
+  UNION ALL SELECT 'Shawarma','Cheese Shawarma','menu-cheese-shawarma.jpg'
+  UNION ALL SELECT 'Shawarma','Chicken Paratha Roll','menu-chicken-paratha-roll.jpg'
+  UNION ALL SELECT 'Shawarma','Zinger Shawarma','menu-zinger-shawarma.jpg'
+  UNION ALL SELECT 'Shawarma','Paratha Roll','menu-paratha-roll.jpg'
+  UNION ALL SELECT 'Shawarma','Zinger Paratha Roll','menu-zinger-paratha-roll.jpg'
+  UNION ALL SELECT 'Shawarma','Bhari Roll (Large, 2 pcs)','menu-bhari-roll.jpg'
+  UNION ALL SELECT 'Chicken','Fried Chicken','menu-fried-chicken.jpg'
+  UNION ALL SELECT 'Chicken','Hot Wings','menu-hot-wings.jpg'
+  UNION ALL SELECT 'Chicken','Nuggets','menu-nuggets.jpg'
+  UNION ALL SELECT 'Fries','Plain Fries','menu-plain-fries.jpg'
+  UNION ALL SELECT 'Fries','Masala Fries','menu-masala-fries.jpg'
+  UNION ALL SELECT 'Fries','Loaded Fries','menu-loaded-fries.jpg'
+  UNION ALL SELECT 'Fries','Pizza Fries','menu-pizza-fries.jpg'
+  UNION ALL SELECT 'Fries','Cheesy Fries','menu-cheesy-fries.jpg'
+  UNION ALL SELECT 'Regular Deals','Deal 1','menu-regular-deal-1.jpg'
+  UNION ALL SELECT 'Regular Deals','Deal 2','menu-regular-deal-2.jpg'
+  UNION ALL SELECT 'Regular Deals','Deal 3','menu-regular-deal-3.jpg'
+  UNION ALL SELECT 'Regular Deals','Deal 4','menu-regular-deal-4.jpg'
+  UNION ALL SELECT 'Regular Deals','Deal 5','menu-regular-deal-5.jpg'
+  UNION ALL SELECT 'Family Deals','Family Deal 1','menu-family-deal-1.jpg'
+  UNION ALL SELECT 'Family Deals','Family Deal 2','menu-family-deal-2.jpg'
+  UNION ALL SELECT 'Family Deals','Family Deal 3','menu-family-deal-3.jpg'
+  UNION ALL SELECT 'Student Deals','Student Deal 1','menu-student-deal-1.jpg'
+  UNION ALL SELECT 'Student Deals','Student Deal 2','menu-student-deal-2.jpg'
+  UNION ALL SELECT 'Student Deals','Student Deal 3','menu-student-deal-3.jpg'
+  UNION ALL SELECT 'Zinger','Spicy Zinger Combo','menu-spicy-zinger-combo.jpg'
+  UNION ALL SELECT 'Fried Chicken','Family Bucket','menu-family-bucket.jpg'
+  UNION ALL SELECT 'Drinks','Soft Drink 500ml','menu-soft-drink.jpg'
+  UNION ALL SELECT 'Drinks','Mineral Water 500ml','menu-mineral-water.jpg'
+  UNION ALL SELECT 'Deals and Combos','Deal 1 - Solo','menu-deal-1-solo.jpg'
+  UNION ALL SELECT 'Deals and Combos','Deal 2 - Duo','menu-deal-2-duo.jpg'
+  UNION ALL SELECT 'Deals and Combos','Deal 3 - Family','menu-deal-3-family.jpg'
+) AS m ON m.category = c.name AND m.product = f.name
+SET f.image = m.image;
+
 -- Store each size's authoritative price separately; the base product price remains a fallback.
 INSERT IGNORE INTO `food_item_sizes` (`food_id`,`size_name`,`price`,`sort_order`)
 SELECT f.id, s.size_name, s.price, s.sort_order
