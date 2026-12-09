@@ -97,7 +97,7 @@ require __DIR__ . '/header.php';
 <section style="background:linear-gradient(135deg,#111 0%,#292929 100%);color:#fff;padding:32px 0;">
     <div class="container">
         <div class="d-flex align-items-center gap-3 flex-wrap">
-            <div style="width:64px;height:64px;background:var(--crust-yellow);color:#111;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;">
+            <div style="width:64px;height:64px;background:var(--crust-primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;" aria-hidden="true">
                 <?php echo e(strtoupper(substr($cust['name'],0,1))); ?>
             </div>
             <div>
@@ -197,22 +197,22 @@ require __DIR__ . '/header.php';
                             <input type="hidden" name="form" value="profile">
                             <div class="row g-3">
                                 <div class="col-md-6">
-                                    <label class="form-label">Full Name <span class="required">*</span></label>
-                                    <input type="text" name="name" class="form-control" data-rules="required" value="<?php echo e($cust['name']); ?>">
+                                    <label class="form-label" for="profile-name">Full Name <span class="required">*</span></label>
+                                    <input type="text" id="profile-name" name="name" class="form-control" data-rules="required" required value="<?php echo e($cust['name']); ?>">
                                     <div data-error-for="name" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label">Phone <span class="required">*</span></label>
-                                    <input type="text" name="phone" class="form-control" data-rules="required|phone" value="<?php echo e($cust['phone']); ?>">
+                                    <label class="form-label" for="profile-phone">Phone <span class="required">*</span></label>
+                                    <input type="tel" id="profile-phone" name="phone" class="form-control" data-rules="required|phone" required value="<?php echo e($cust['phone']); ?>">
                                     <div data-error-for="phone" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
                                 </div>
                                 <div class="col-12">
-                                    <label class="form-label">Address</label>
-                                    <textarea name="address" class="form-control" rows="3" placeholder="House #, Street, Area, City"><?php echo e($cust['address']); ?></textarea>
+                                    <label class="form-label" for="profile-address">Address</label>
+                                    <textarea id="profile-address" name="address" class="form-control" rows="3" placeholder="House #, Street, Area, City"><?php echo e($cust['address']); ?></textarea>
                                 </div>
                                 <div class="col-12">
-                                    <label class="form-label">Email (read-only)</label>
-                                    <input type="email" class="form-control" value="<?php echo e($cust['email']); ?>" disabled>
+                                    <label class="form-label" for="profile-email">Email (read-only)</label>
+                                    <input type="email" id="profile-email" class="form-control" value="<?php echo e($cust['email']); ?>" disabled>
                                     <small style="color:#999;">Email cannot be changed. Contact us if you need to update it.</small>
                                 </div>
                             </div>
@@ -232,18 +232,27 @@ require __DIR__ . '/header.php';
                             <input type="hidden" name="form" value="password">
                             <div class="row g-3">
                                 <div class="col-md-12">
-                                    <label class="form-label">Current Password <span class="required">*</span></label>
-                                    <input type="password" name="current_password" class="form-control" data-rules="required">
+                                    <label class="form-label" for="current-password">Current Password <span class="required">*</span></label>
+                                    <div class="password-field">
+                                    <input type="password" id="current-password" name="current_password" class="form-control" data-rules="required" required>
+                                    <button type="button" class="password-toggle" data-toggle-password aria-controls="current-password" aria-label="Show password" aria-pressed="false"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+                                    </div>
                                     <div data-error-for="current_password" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label">New Password <span class="required">*</span></label>
-                                    <input type="password" name="new_password" class="form-control" data-rules="required|min:6">
+                                    <label class="form-label" for="new-password">New Password <span class="required">*</span></label>
+                                    <div class="password-field">
+                                    <input type="password" id="new-password" name="new_password" class="form-control" data-rules="required|min:6" required>
+                                    <button type="button" class="password-toggle" data-toggle-password aria-controls="new-password" aria-label="Show password" aria-pressed="false"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+                                    </div>
                                     <div data-error-for="new_password" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label">Confirm New Password <span class="required">*</span></label>
-                                    <input type="password" name="confirm_password" class="form-control" data-rules="required">
+                                    <label class="form-label" for="confirm-password">Confirm New Password <span class="required">*</span></label>
+                                    <div class="password-field">
+                                    <input type="password" id="confirm-password" name="confirm_password" class="form-control" data-rules="required|match:new-password" required>
+                                    <button type="button" class="password-toggle" data-toggle-password aria-controls="confirm-password" aria-label="Show password" aria-pressed="false"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+                                    </div>
                                     <div data-error-for="confirm_password" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
                                 </div>
                             </div>

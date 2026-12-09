@@ -20,17 +20,18 @@ $active     = $active ?? '';
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="<?php echo ASSETS_URL; ?>/css/style.css" rel="stylesheet">
-    <link href="<?php echo ASSETS_URL; ?>/css/dashboard.css" rel="stylesheet">
+    <link href="<?php echo ASSETS_URL; ?>/css/style.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/style.css'); ?>" rel="stylesheet">
+    <link href="<?php echo ASSETS_URL; ?>/css/dashboard.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/dashboard.css'); ?>" rel="stylesheet">
     <link href="<?php echo ASSETS_URL; ?>/css/admin.css" rel="stylesheet">
-    <link href="<?php echo ASSETS_URL; ?>/css/responsive.css" rel="stylesheet">
+    <link href="<?php echo ASSETS_URL; ?>/css/responsive.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/responsive.css'); ?>" rel="stylesheet">
 </head>
 <body class="admin-body">
+<a class="skip-link" href="#admin-main">Skip to main content</a>
 <div class="admin-wrapper">
     <?php require __DIR__ . '/sidebar.php'; ?>
     <div class="admin-content" id="adminContent">
         <?php require __DIR__ . '/navbar.php'; ?>
-        <main class="admin-main">
+        <main class="admin-main" id="admin-main" tabindex="-1">
             <?php foreach (get_flash() as $f): ?>
                 <div class="alert alert-<?php echo $f['type'] === 'error' ? 'danger' : $f['type']; ?> alert-dismissible fade show" role="alert">
                     <?php echo e($f['message']); ?>

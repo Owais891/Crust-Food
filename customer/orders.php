@@ -37,8 +37,8 @@ require __DIR__ . '/header.php';
 <section style="background:linear-gradient(135deg,#111 0%,#292929 100%);color:#fff;padding:32px 0;">
     <div class="container">
         <h1 style="font-weight:900;font-size:30px;margin:0;">
-            <i class="fa-solid fa-receipt me-2" style="color:var(--crust-yellow);"></i>
-            My <span style="color:var(--crust-yellow);">Orders</span>
+            <i class="fa-solid fa-receipt me-2" style="color:var(--crust-highlight);" aria-hidden="true"></i>
+            My <span style="color:var(--crust-highlight);">Orders</span>
         </h1>
         <p style="color:#c5c5c5;margin:6px 0 0;">Track all your past and current orders in one place.</p>
     </div>
@@ -78,10 +78,10 @@ require __DIR__ . '/header.php';
                                     <div class="col-md-4 p-3">
                                         <div style="font-weight:800;color:#111;font-size:15px;"><?php echo e($o['order_number']); ?></div>
                                         <div style="color:#999;font-size:12px;">
-                                            <i class="fa-regular fa-calendar"></i> <?php echo fmt_datetime($o['created_at']); ?>
+                                            <i class="fa-regular fa-calendar" aria-hidden="true"></i> <?php echo fmt_datetime($o['created_at']); ?>
                                         </div>
                                         <div style="color:#999;font-size:12px;margin-top:2px;">
-                                            <i class="fa-solid fa-<?php echo $o['order_type']==='delivery'?'motorcycle':($o['order_type']==='takeaway'?'bag-shopping':'utensils'); ?>"></i>
+                                            <i class="fa-solid fa-<?php echo $o['order_type']==='delivery'?'motorcycle':($o['order_type']==='takeaway'?'bag-shopping':'utensils'); ?>" aria-hidden="true"></i>
                                             <?php echo e($typeLabel); ?>
                                             &middot; <?php echo e(ucfirst(str_replace('_',' ', $o['payment_method']))); ?>
                                         </div>
@@ -107,8 +107,8 @@ require __DIR__ . '/header.php';
 
                                     <!-- Track button -->
                                     <div class="col-md-1 p-3 text-end">
-                                        <a href="<?php echo BASE_URL; ?>/customer/tracking.php?id=<?php echo (int)$o['id']; ?>" class="btn-crust btn-sm" title="Track Order" style="padding:8px 12px;">
-                                            <i class="fa-solid fa-location-arrow"></i>
+                                        <a href="<?php echo BASE_URL; ?>/customer/tracking.php?id=<?php echo (int)$o['id']; ?>" class="btn-crust btn-sm" aria-label="Track order <?php echo e($o['order_number']); ?>" style="padding:8px 12px;">
+                                            <i class="fa-solid fa-location-arrow" aria-hidden="true"></i>
                                         </a>
                                     </div>
                                 </div>

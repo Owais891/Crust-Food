@@ -91,8 +91,8 @@ require __DIR__ . '/header.php';
 <section style="background:linear-gradient(135deg,#111 0%,#292929 100%);color:#fff;padding:32px 0;">
     <div class="container">
         <h1 style="font-weight:900;font-size:30px;margin:0;">
-            <i class="fa-solid fa-cart-shopping me-2" style="color:var(--crust-yellow);"></i>
-            Your <span style="color:var(--crust-yellow);">Cart</span>
+            <i class="fa-solid fa-cart-shopping me-2" style="color:var(--crust-highlight);" aria-hidden="true"></i>
+            Your <span style="color:var(--crust-highlight);">Cart</span>
         </h1>
         <p style="color:#c5c5c5;margin:6px 0 0;">Review your items and proceed to checkout.</p>
     </div>
@@ -129,13 +129,13 @@ require __DIR__ . '/header.php';
                         <div class="card-body p-0">
                             <!-- Desktop table -->
                             <div class="d-none d-md-block table-responsive">
-                                <table class="table-crust mb-0">
+                                <table class="table-crust mb-0" aria-label="Items in your shopping cart">
                                     <thead>
                                         <tr>
                                             <th>Item</th>
                                             <th style="width:160px;">Quantity</th>
                                             <th style="width:120px;text-align:right;">Subtotal</th>
-                                            <th style="width:60px;"></th>
+                                            <th style="width:60px;"><span class="visually-hidden">Actions</span></th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -145,10 +145,10 @@ require __DIR__ . '/header.php';
                                                     <div class="d-flex align-items-center gap-3">
                                                         <div style="width:64px;height:64px;border-radius:10px;overflow:hidden;background:linear-gradient(135deg,#f5f5f5,#e8e8e8);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                                                             <?php if (!empty($it['image'])): ?>
-                                                                <img src="<?php echo UPLOADS_URL.'/food/'.e($it['image']); ?>" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-                                                                <div style="display:none;width:100%;height:100%;align-items:center;justify-content:center;"><i class="fa-solid fa-burger" style="font-size:24px;color:var(--crust-yellow);"></i></div>
+                                                                <img src="<?php echo UPLOADS_URL.'/food/'.e($it['image']); ?>" alt="<?php echo e($it['name']); ?>" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                                                                <div style="display:none;width:100%;height:100%;align-items:center;justify-content:center;" aria-hidden="true"><i class="fa-solid fa-burger" style="font-size:24px;color:var(--crust-primary);"></i></div>
                                                             <?php else: ?>
-                                                                <i class="fa-solid fa-burger" style="font-size:24px;color:var(--crust-yellow);"></i>
+                                                                <i class="fa-solid fa-burger" style="font-size:24px;color:var(--crust-primary);" aria-hidden="true"></i>
                                                             <?php endif; ?>
                                                         </div>
                                                         <div>
@@ -164,14 +164,14 @@ require __DIR__ . '/header.php';
                                                             <?php echo csrf_field(); ?>
                                                             <input type="hidden" name="action" value="dec">
                                                             <input type="hidden" name="food_id" value="<?php echo $it['id']; ?>">
-                                                            <button type="submit" class="btn btn-sm btn-outline-dark" style="width:32px;height:32px;padding:0;"><i class="fa-solid fa-minus"></i></button>
+                                                            <button type="submit" class="btn btn-sm btn-outline-dark" style="width:38px;height:38px;padding:0;" aria-label="Decrease quantity of <?php echo e($it['name']); ?>"><i class="fa-solid fa-minus" aria-hidden="true"></i></button>
                                                         </form>
-                                                        <span style="display:inline-block;min-width:36px;text-align:center;font-weight:700;font-size:15px;"><?php echo $it['qty']; ?></span>
+                                                        <span style="display:inline-block;min-width:36px;text-align:center;font-weight:700;font-size:15px;" aria-label="Quantity of <?php echo e($it['name']); ?>" aria-live="polite"><?php echo $it['qty']; ?></span>
                                                         <form method="post" action="<?php echo BASE_URL; ?>/customer/cart.php" style="display:inline;">
                                                             <?php echo csrf_field(); ?>
                                                             <input type="hidden" name="action" value="inc">
                                                             <input type="hidden" name="food_id" value="<?php echo $it['id']; ?>">
-                                                            <button type="submit" class="btn btn-sm btn-outline-dark" style="width:32px;height:32px;padding:0;"><i class="fa-solid fa-plus"></i></button>
+                                                            <button type="submit" class="btn btn-sm btn-outline-dark" style="width:38px;height:38px;padding:0;" aria-label="Increase quantity of <?php echo e($it['name']); ?>"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
                                                         </form>
                                                     </div>
                                                 </td>
@@ -181,7 +181,7 @@ require __DIR__ . '/header.php';
                                                         <?php echo csrf_field(); ?>
                                                         <input type="hidden" name="action" value="remove">
                                                         <input type="hidden" name="food_id" value="<?php echo $it['id']; ?>">
-                                                        <button type="submit" class="action-btn danger" title="Remove"><i class="fa-solid fa-trash"></i></button>
+                                                        <button type="submit" class="action-btn danger" aria-label="Remove <?php echo e($it['name']); ?> from cart"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                                                     </form>
                                                 </td>
                                             </tr>
@@ -196,10 +196,10 @@ require __DIR__ . '/header.php';
                                     <div class="d-flex gap-3 mb-3 p-3" style="background:var(--crust-light-gray);border-radius:12px;">
                                         <div style="width:60px;height:60px;border-radius:10px;overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                                             <?php if (!empty($it['image'])): ?>
-                                                <img src="<?php echo UPLOADS_URL.'/food/'.e($it['image']); ?>" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-                                                <div style="display:none;width:100%;height:100%;align-items:center;justify-content:center;"><i class="fa-solid fa-burger" style="font-size:22px;color:var(--crust-yellow);"></i></div>
+                                                <img src="<?php echo UPLOADS_URL.'/food/'.e($it['image']); ?>" alt="<?php echo e($it['name']); ?>" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                                                <div style="display:none;width:100%;height:100%;align-items:center;justify-content:center;" aria-hidden="true"><i class="fa-solid fa-burger" style="font-size:22px;color:var(--crust-primary);"></i></div>
                                             <?php else: ?>
-                                                <i class="fa-solid fa-burger" style="font-size:22px;color:var(--crust-yellow);"></i>
+                                                <i class="fa-solid fa-burger" style="font-size:22px;color:var(--crust-primary);" aria-hidden="true"></i>
                                             <?php endif; ?>
                                         </div>
                                         <div class="flex-grow-1">
@@ -211,20 +211,20 @@ require __DIR__ . '/header.php';
                                                     <?php echo csrf_field(); ?>
                                                     <input type="hidden" name="action" value="dec">
                                                     <input type="hidden" name="food_id" value="<?php echo $it['id']; ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline-dark" style="width:30px;height:30px;padding:0;">-</button>
+                                                    <button type="submit" class="btn btn-sm btn-outline-dark" style="width:38px;height:38px;padding:0;" aria-label="Decrease quantity of <?php echo e($it['name']); ?>">-</button>
                                                 </form>
-                                                <span style="min-width:30px;text-align:center;font-weight:700;"><?php echo $it['qty']; ?></span>
+                                                <span style="min-width:30px;text-align:center;font-weight:700;" aria-label="Quantity of <?php echo e($it['name']); ?>" aria-live="polite"><?php echo $it['qty']; ?></span>
                                                 <form method="post" action="<?php echo BASE_URL; ?>/customer/cart.php" style="display:inline;">
                                                     <?php echo csrf_field(); ?>
                                                     <input type="hidden" name="action" value="inc">
                                                     <input type="hidden" name="food_id" value="<?php echo $it['id']; ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline-dark" style="width:30px;height:30px;padding:0;">+</button>
+                                                    <button type="submit" class="btn btn-sm btn-outline-dark" style="width:38px;height:38px;padding:0;" aria-label="Increase quantity of <?php echo e($it['name']); ?>">+</button>
                                                 </form>
                                                 <form method="post" action="<?php echo BASE_URL; ?>/customer/cart.php" style="display:inline;margin-left:auto;" onsubmit="return confirm('Remove this item?');">
                                                     <?php echo csrf_field(); ?>
                                                     <input type="hidden" name="action" value="remove">
                                                     <input type="hidden" name="food_id" value="<?php echo $it['id']; ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash"></i></button>
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Remove <?php echo e($it['name']); ?> from cart"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                                                 </form>
                                             </div>
                                         </div>
@@ -252,7 +252,7 @@ require __DIR__ . '/header.php';
                             <hr>
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <span style="font-weight:700;font-size:16px;">Total</span>
-                                <span style="font-weight:900;font-size:22px;color:#111;"><?php echo money($total); ?></span>
+                                <span class="cart-summary-total" style="font-weight:900;font-size:22px;"><?php echo money($total); ?></span>
                             </div>
 
                             <a href="<?php echo BASE_URL; ?>/customer/checkout.php" class="btn-crust w-100" style="padding:14px;font-size:15px;">

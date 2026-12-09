@@ -28,22 +28,24 @@ $menu = [
     ['settings',    'Settings',       'fa-gear',              BASE_URL . '/admin/settings/',     'settings.manage'],
 ];
 ?>
-<aside class="crust-sidebar" id="crustSidebar">
+<aside class="crust-sidebar" id="crustSidebar" aria-label="Admin navigation">
     <div class="sidebar-brand">
         <a href="<?php echo BASE_URL; ?>/admin/dashboard/">
             <span class="brand-icon"><i class="fa-solid fa-pizza-slice"></i></span>
             <span class="brand-text">CRUST<span class="text-yellow">FOOD</span></span>
         </a>
-        <button class="btn-toggle-sidebar d-lg-none" id="sidebarClose"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" class="btn-toggle-sidebar d-lg-none" id="sidebarClose" aria-label="Close admin navigation">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
     </div>
 
-    <nav class="sidebar-nav">
+    <nav class="sidebar-nav" aria-label="Admin sections">
         <?php foreach ($menu as $item):
             list($key, $label, $icon, $url, $perm) = $item;
             if (!can($perm)) continue;
             $isActive = ($active === $key);
         ?>
-            <a href="<?php echo $url; ?>" class="nav-link <?php echo $isActive ? 'active' : ''; ?>">
+            <a href="<?php echo $url; ?>" class="nav-link <?php echo $isActive ? 'active' : ''; ?>" <?php echo $isActive ? 'aria-current="page"' : ''; ?>>
                 <i class="fa-solid <?php echo $icon; ?>"></i>
                 <span><?php echo $label; ?></span>
             </a>
@@ -60,4 +62,4 @@ $menu = [
         </a>
     </div>
 </aside>
-<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<div class="sidebar-overlay" id="sidebarOverlay" aria-hidden="true"></div>

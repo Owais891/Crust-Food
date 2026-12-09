@@ -141,22 +141,22 @@ require __DIR__ . '/../../includes/header.php';
 <div class="grid-2 mb-4">
     <div class="crust-card">
         <div class="card-header"><h5><i class="fa-solid fa-chart-line me-2 text-warning"></i>Daily Sales (Last 7 days)</h5></div>
-        <div class="card-body"><div class="chart-wrapper"><canvas id="dailyChart"></canvas></div></div>
+        <div class="card-body"><div class="chart-wrapper"><canvas id="dailyChart" role="img" aria-label="Daily sales chart for the last seven days"></canvas></div></div>
     </div>
     <div class="crust-card">
         <div class="card-header"><h5><i class="fa-solid fa-chart-pie me-2 text-warning"></i>Order Status</h5></div>
-        <div class="card-body"><div class="chart-wrapper"><canvas id="statusChart"></canvas></div></div>
+        <div class="card-body"><div class="chart-wrapper"><canvas id="statusChart" role="img" aria-label="Order counts grouped by status"></canvas></div></div>
     </div>
 </div>
 
 <div class="grid-2 mb-4">
     <div class="crust-card">
         <div class="card-header"><h5><i class="fa-solid fa-chart-column me-2 text-warning"></i>Monthly Revenue</h5></div>
-        <div class="card-body"><div class="chart-wrapper"><canvas id="monthlyChart"></canvas></div></div>
+        <div class="card-body"><div class="chart-wrapper"><canvas id="monthlyChart" role="img" aria-label="Revenue for the last six months"></canvas></div></div>
     </div>
     <div class="crust-card">
         <div class="card-header"><h5><i class="fa-solid fa-crown me-2 text-warning"></i>Top Selling Items</h5></div>
-        <div class="card-body"><div class="chart-wrapper"><canvas id="topFoodsChart"></canvas></div></div>
+        <div class="card-body"><div class="chart-wrapper"><canvas id="topFoodsChart" role="img" aria-label="Top five selling food items"></canvas></div></div>
     </div>
 </div>
 
@@ -223,15 +223,24 @@ const topFoodData  = <?php echo json_encode($topFoodData); ?>;
 const payLabels    = <?php echo json_encode($payLabels); ?>;
 const payData      = <?php echo json_encode($payData); ?>;
 
-const yellow = '#F5C400', black = '#111111';
+if (typeof Chart === 'undefined') {
+    document.querySelectorAll('.chart-wrapper').forEach(function (container) {
+        const message = document.createElement('p');
+        message.className = 'text-muted text-center';
+        message.setAttribute('role', 'status');
+        message.textContent = 'Charts could not be loaded. Refresh the page when the chart service is available.';
+        container.replaceChildren(message);
+    });
+} else {
+const primary = '#8c1d34', charcoal = '#242326';
 Chart.defaults.font.family = 'Poppins, sans-serif';
 Chart.defaults.color = '#666';
 
 new Chart(document.getElementById('dailyChart'), {
     type: 'line',
     data: { labels: dailyLabels, datasets: [{
-        label: 'Sales', data: dailyData, borderColor: yellow, backgroundColor: 'rgba(245,196,0,.15)',
-        fill: true, tension: .35, borderWidth: 3, pointBackgroundColor: black, pointRadius: 5
+        label: 'Sales', data: dailyData, borderColor: primary, backgroundColor: 'rgba(140,29,52,.15)',
+        fill: true, tension: .35, borderWidth: 3, pointBackgroundColor: charcoal, pointRadius: 5
     }]},
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
         scales: { y: { beginAtZero: true, ticks: { callback: v => 'Rs ' + v.toLocaleString() } } } }
@@ -248,7 +257,7 @@ new Chart(document.getElementById('statusChart'), {
 new Chart(document.getElementById('monthlyChart'), {
     type: 'bar',
     data: { labels: monthlyLabels, datasets: [{
-        label: 'Revenue', data: monthlyData, backgroundColor: black, borderRadius: 6
+        label: 'Revenue', data: monthlyData, backgroundColor: charcoal, borderRadius: 6
     }]},
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
         scales: { y: { beginAtZero: true, ticks: { callback: v => 'Rs ' + v.toLocaleString() } } } }
@@ -257,10 +266,11 @@ new Chart(document.getElementById('monthlyChart'), {
 new Chart(document.getElementById('topFoodsChart'), {
     type: 'bar',
     data: { labels: topFoodLabels.length ? topFoodLabels : ['No data'], datasets: [{
-        label: 'Sold', data: topFoodData.length ? topFoodData : [0], backgroundColor: yellow, borderRadius: 6
+        label: 'Sold', data: topFoodData.length ? topFoodData : [0], backgroundColor: '#b54716', borderRadius: 6
     }]},
     options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
         scales: { x: { beginAtZero: true } } }
 });
+}
 </script>
 <?php require __DIR__ . '/../../includes/footer.php'; ?>

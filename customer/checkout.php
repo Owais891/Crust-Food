@@ -73,6 +73,9 @@ if (empty($cartItems)) {
     redirect(BASE_URL . '/customer/menu.php');
 }
 
+$checkoutOld = $_SESSION['checkout_old'] ?? [];
+unset($_SESSION['checkout_old']);
+
 /* ----------------------------------------------------------------
  |  Handle POST
  +----------------------------------------------------------------*/
@@ -105,6 +108,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($errors) {
+        $_SESSION['checkout_old'] = [
+            'order_type' => $orderType,
+            'table_number' => $tableNumber,
+            'delivery_address' => $address,
+            'customer_name' => $custName,
+            'customer_phone' => $custPhone,
+            'special_instructions' => $instructions,
+            'payment_method' => $payMethod,
+        ];
         set_flash('error', implode(' ', $errors));
         redirect(BASE_URL . '/customer/checkout.php');
     }
@@ -186,12 +198,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->commit();
     } catch (Throwable $ex) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        set_flash('error', 'Sorry, we could not place your order. Please try again. (' . e($ex->getMessage()) . ')');
+        error_log('Checkout failed: ' . $ex->getMessage());
+        $_SESSION['checkout_old'] = [
+            'order_type' => $orderType,
+            'table_number' => $tableNumber,
+            'delivery_address' => $address,
+            'customer_name' => $custName,
+            'customer_phone' => $custPhone,
+            'special_instructions' => $instructions,
+            'payment_method' => $payMethod,
+        ];
+        set_flash('error', 'Sorry, we could not place your order. Your details are saved; please try again.');
         redirect(BASE_URL . '/customer/checkout.php');
     }
 
     /* Clear the cart */
     unset($_SESSION['cart']);
+    unset($_SESSION['checkout_old']);
 
     log_activity('Place Order', 'orders', 'Customer placed order ' . $orderNumber . ' (Rs ' . number_format($total, 2) . ')');
     set_flash('success', "Order {$orderNumber} placed successfully! You can track its status anytime.");
@@ -201,7 +224,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 /* ----------------------------------------------------------------
  |  Compute totals for display
  +----------------------------------------------------------------*/
-$preOrderType = 'delivery';
+$preOrderType = in_array($checkoutOld['order_type'] ?? 'delivery', ['dine_in', 'takeaway', 'delivery'], true)
+    ? $checkoutOld['order_type']
+    : 'delivery';
 [$subtotal, $tax, $delivery, $total] = checkout_compute_totals($cartItems, $preOrderType, $taxPct, $deliveryFlat);
 
 $page_title = 'Checkout';
@@ -213,8 +238,8 @@ require __DIR__ . '/header.php';
 <section style="background:linear-gradient(135deg,#111 0%,#292929 100%);color:#fff;padding:32px 0;">
     <div class="container">
         <h1 style="font-weight:900;font-size:30px;margin:0;">
-            <i class="fa-solid fa-credit-card me-2" style="color:var(--crust-yellow);"></i>
-            <span style="color:var(--crust-yellow);">Checkout</span>
+            <i class="fa-solid fa-credit-card me-2" style="color:var(--crust-highlight);" aria-hidden="true"></i>
+            <span style="color:var(--crust-highlight);">Checkout</span>
         </h1>
         <p style="color:#c5c5c5;margin:6px 0 0;">Just one more step - confirm your details and place the order.</p>
     </div>
@@ -222,7 +247,8 @@ require __DIR__ . '/header.php';
 
 <section style="padding:30px 0;">
     <div class="container">
-        <form method="post" action="<?php echo BASE_URL; ?>/customer/checkout.php" data-validate>
+        <form method="post" action="<?php echo BASE_URL; ?>/customer/checkout.php" data-validate
+              data-disable-on-submit data-submitting-label="Placing your order...">
             <?php echo csrf_field(); ?>
             <div class="row g-4">
                 <!-- Left: form -->
@@ -236,7 +262,7 @@ require __DIR__ . '/header.php';
                             <div class="row g-2">
                                 <div class="col-md-4">
                                     <label class="d-flex align-items-center gap-2 p-3" style="border:2px solid var(--crust-border);border-radius:10px;cursor:pointer;transition:all .15s;" id="lbl_delivery">
-                                        <input type="radio" name="order_type" value="delivery" id="ot_delivery" checked onchange="checkoutToggle()">
+                                        <input type="radio" name="order_type" value="delivery" id="ot_delivery" <?php echo $preOrderType === 'delivery' ? 'checked' : ''; ?> onchange="checkoutToggle()">
                                         <div>
                                             <i class="fa-solid fa-motorcycle" style="color:var(--crust-yellow-dark);"></i>
                                             <strong>Delivery</strong>
@@ -246,7 +272,7 @@ require __DIR__ . '/header.php';
                                 </div>
                                 <div class="col-md-4">
                                     <label class="d-flex align-items-center gap-2 p-3" style="border:2px solid var(--crust-border);border-radius:10px;cursor:pointer;transition:all .15s;" id="lbl_takeaway">
-                                        <input type="radio" name="order_type" value="takeaway" id="ot_takeaway" onchange="checkoutToggle()">
+                                        <input type="radio" name="order_type" value="takeaway" id="ot_takeaway" <?php echo $preOrderType === 'takeaway' ? 'checked' : ''; ?> onchange="checkoutToggle()">
                                         <div>
                                             <i class="fa-solid fa-bag-shopping" style="color:var(--crust-yellow-dark);"></i>
                                             <strong>Takeaway</strong>
@@ -256,7 +282,7 @@ require __DIR__ . '/header.php';
                                 </div>
                                 <div class="col-md-4">
                                     <label class="d-flex align-items-center gap-2 p-3" style="border:2px solid var(--crust-border);border-radius:10px;cursor:pointer;transition:all .15s;" id="lbl_dine_in">
-                                        <input type="radio" name="order_type" value="dine_in" id="ot_dine_in" onchange="checkoutToggle()">
+                                        <input type="radio" name="order_type" value="dine_in" id="ot_dine_in" <?php echo $preOrderType === 'dine_in' ? 'checked' : ''; ?> onchange="checkoutToggle()">
                                         <div>
                                             <i class="fa-solid fa-utensils" style="color:var(--crust-yellow-dark);"></i>
                                             <strong>Dine-In</strong>
@@ -267,9 +293,10 @@ require __DIR__ . '/header.php';
                             </div>
 
                             <!-- Table number (dine_in) -->
-                            <div class="mt-3" id="tableField" style="display:none;">
-                                <label class="form-label">Table Number <span class="required">*</span></label>
-                                <input type="text" name="table_number" id="table_number" class="form-control" placeholder="e.g. T-01" list="tableList" autocomplete="off">
+                            <div class="mt-3" id="tableField" style="<?php echo $preOrderType === 'dine_in' ? '' : 'display:none;'; ?>">
+                                <label class="form-label" for="table_number">Table Number <span class="required" aria-hidden="true">*</span></label>
+                                <input type="text" name="table_number" id="table_number" class="form-control" placeholder="e.g. T-01" list="tableList" autocomplete="off" data-rules="required" value="<?php echo e($checkoutOld['table_number'] ?? ''); ?>">
+                                <div data-error-for="table_number" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
                                 <datalist id="tableList">
                                     <?php
                                     $tables = $pdo->query("SELECT table_number, location FROM tables ORDER BY table_number")->fetchAll();
@@ -281,9 +308,10 @@ require __DIR__ . '/header.php';
                             </div>
 
                             <!-- Delivery address -->
-                            <div class="mt-3" id="deliveryField">
-                                <label class="form-label">Delivery Address <span class="required">*</span></label>
-                                <textarea name="delivery_address" id="delivery_address" class="form-control" rows="3" placeholder="House #, Street, Area, City"><?php echo e($customer['address'] ?? ''); ?></textarea>
+                            <div class="mt-3" id="deliveryField" style="<?php echo $preOrderType === 'delivery' ? '' : 'display:none;'; ?>">
+                                <label class="form-label" for="delivery_address">Delivery Address <span class="required" aria-hidden="true">*</span></label>
+                                <textarea name="delivery_address" id="delivery_address" class="form-control" rows="3" placeholder="House #, Street, Area, City" data-rules="required"><?php echo e($checkoutOld['delivery_address'] ?? ($customer['address'] ?? '')); ?></textarea>
+                                <div data-error-for="delivery_address" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
                             </div>
                         </div>
                     </div>
@@ -296,13 +324,13 @@ require __DIR__ . '/header.php';
                         <div class="card-body">
                             <div class="row g-3">
                                 <div class="col-md-6">
-                                    <label class="form-label">Full Name <span class="required">*</span></label>
-                                    <input type="text" name="customer_name" class="form-control" data-rules="required" value="<?php echo e($customer['name'] ?? ''); ?>">
+                                    <label class="form-label" for="customer_name">Full Name <span class="required" aria-hidden="true">*</span></label>
+                                    <input type="text" id="customer_name" name="customer_name" class="form-control" data-rules="required" value="<?php echo e($checkoutOld['customer_name'] ?? ($customer['name'] ?? '')); ?>" autocomplete="name" required>
                                     <div data-error-for="customer_name" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label">Phone <span class="required">*</span></label>
-                                    <input type="text" name="customer_phone" class="form-control" data-rules="required|phone" value="<?php echo e($customer['phone'] ?? ''); ?>" placeholder="03xx-xxxxxxx">
+                                    <label class="form-label" for="customer_phone">Phone <span class="required" aria-hidden="true">*</span></label>
+                                    <input type="tel" id="customer_phone" name="customer_phone" class="form-control" data-rules="required|phone" value="<?php echo e($checkoutOld['customer_phone'] ?? ($customer['phone'] ?? '')); ?>" placeholder="03xx-xxxxxxx" autocomplete="tel" required>
                                     <div data-error-for="customer_phone" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
                                 </div>
                             </div>
@@ -316,16 +344,16 @@ require __DIR__ . '/header.php';
                         </div>
                         <div class="card-body">
                             <div class="mb-3">
-                                <label class="form-label">Special Instructions (optional)</label>
-                                <textarea name="special_instructions" class="form-control" rows="2" placeholder="e.g. less spicy, no onions, ring the bell, etc."></textarea>
+                                <label class="form-label" for="special_instructions">Special Instructions (optional)</label>
+                                <textarea id="special_instructions" name="special_instructions" class="form-control" rows="2" placeholder="e.g. less spicy, no onions, ring the bell, etc."><?php echo e($checkoutOld['special_instructions'] ?? ''); ?></textarea>
                             </div>
-                            <label class="form-label">Payment Method</label>
-                            <select name="payment_method" class="form-select">
-                                <option value="cash">Cash on Delivery / Pickup</option>
-                                <option value="card">Debit / Credit Card</option>
-                                <option value="bank_transfer">Bank Transfer</option>
-                                <option value="jazzcash">JazzCash</option>
-                                <option value="easypaisa">EasyPaisa</option>
+                            <label class="form-label" for="payment_method">Payment Method</label>
+                            <select id="payment_method" name="payment_method" class="form-select">
+                                <option value="cash" <?php echo ($checkoutOld['payment_method'] ?? 'cash') === 'cash' ? 'selected' : ''; ?>>Cash on Delivery / Pickup</option>
+                                <option value="card" <?php echo ($checkoutOld['payment_method'] ?? '') === 'card' ? 'selected' : ''; ?>>Debit / Credit Card</option>
+                                <option value="bank_transfer" <?php echo ($checkoutOld['payment_method'] ?? '') === 'bank_transfer' ? 'selected' : ''; ?>>Bank Transfer</option>
+                                <option value="jazzcash" <?php echo ($checkoutOld['payment_method'] ?? '') === 'jazzcash' ? 'selected' : ''; ?>>JazzCash</option>
+                                <option value="easypaisa" <?php echo ($checkoutOld['payment_method'] ?? '') === 'easypaisa' ? 'selected' : ''; ?>>EasyPaisa</option>
                             </select>
                         </div>
                     </div>
@@ -362,6 +390,7 @@ require __DIR__ . '/header.php';
                             <button type="submit" class="btn-crust w-100" style="padding:14px;font-size:15px;">
                                 <i class="fa-solid fa-check"></i> Place Order
                             </button>
+                            <span class="visually-hidden" data-submit-status role="status" aria-live="polite"></span>
                             <a href="<?php echo BASE_URL; ?>/customer/cart.php" class="btn-outline-crust w-100 mt-2" style="padding:10px;font-size:14px;text-align:center;">
                                 <i class="fa-solid fa-arrow-left"></i> Back to Cart
                             </a>
@@ -389,8 +418,14 @@ function checkoutToggle() {
     var t = document.querySelector('input[name="order_type"]:checked').value;
     var showTable = t === 'dine_in';
     var showAddr  = t === 'delivery';
-    document.getElementById('tableField').style.display    = showTable ? 'block' : 'none';
-    document.getElementById('deliveryField').style.display = showAddr  ? 'block' : 'none';
+    var tableField = document.getElementById('tableField');
+    var deliveryField = document.getElementById('deliveryField');
+    var tableInput = document.getElementById('table_number');
+    var addressInput = document.getElementById('delivery_address');
+    tableField.style.display = showTable ? 'block' : 'none';
+    deliveryField.style.display = showAddr ? 'block' : 'none';
+    tableInput.required = showTable;
+    addressInput.required = showAddr;
 
     // Highlight selected card
     ['delivery','takeaway','dine_in'].forEach(function(k){

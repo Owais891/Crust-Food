@@ -96,7 +96,7 @@ require __DIR__ . '/header.php';
                 <div class="col-lg-6">
                     <div style="background:linear-gradient(135deg,#f5f5f5,#e8e8e8);min-height:380px;display:flex;align-items:center;justify-content:center;position:relative;">
                         <?php if (!empty($food['image'])): ?>
-                            <img src="<?php echo UPLOADS_URL.'/food/'.e($food['image']); ?>" alt="" style="width:100%;height:100%;max-height:480px;object-fit:cover;" onerror="this.style.display='none';document.getElementById('fdIcon').style.display='flex';">
+                            <img src="<?php echo UPLOADS_URL.'/food/'.e($food['image']); ?>" alt="<?php echo e($food['name']); ?>" style="width:100%;height:100%;max-height:480px;object-fit:cover;" onerror="this.style.display='none';document.getElementById('fdIcon').style.display='flex';">
                             <div id="fdIcon" style="display:none;align-items:center;justify-content:center;width:100%;height:100%;">
                                 <i class="fa-solid fa-burger" style="font-size:120px;color:var(--crust-yellow);"></i>
                             </div>
@@ -104,8 +104,8 @@ require __DIR__ . '/header.php';
                             <i class="fa-solid fa-burger" style="font-size:120px;color:var(--crust-yellow);"></i>
                         <?php endif; ?>
                         <?php if ($food['is_featured']): ?>
-                            <span style="position:absolute;top:18px;left:18px;background:var(--crust-yellow);color:#111;font-size:12px;font-weight:700;padding:5px 14px;border-radius:20px;">
-                                <i class="fa-solid fa-star"></i> Featured
+                            <span style="position:absolute;top:18px;left:18px;background:var(--crust-primary);color:#fff;font-size:12px;font-weight:700;padding:5px 14px;border-radius:20px;">
+                                <i class="fa-solid fa-star" aria-hidden="true"></i> Featured
                             </span>
                         <?php endif; ?>
                     </div>
@@ -140,11 +140,11 @@ require __DIR__ . '/header.php';
                             <div>
                                 <label style="font-size:13px;color:#777;font-weight:600;display:block;margin-bottom:6px;">Quantity</label>
                                 <div class="input-group" style="width:140px;">
-                                    <button type="button" class="btn btn-outline-dark" onclick="var q=document.getElementById('qty');var v=Math.max(1,parseInt(q.value)-1);q.value=v;document.getElementById('qtyDisplay').textContent=v;">
+                                    <button type="button" class="btn btn-outline-dark" aria-label="Decrease quantity" onclick="var q=document.getElementById('qty');var v=Math.max(1,parseInt(q.value)-1);q.value=v;document.getElementById('qtyDisplay').textContent=v;">
                                         <i class="fa-solid fa-minus"></i>
                                     </button>
                                     <input type="number" id="qty" value="1" min="1" max="99" class="form-control text-center" style="font-weight:700;" readonly>
-                                    <button type="button" class="btn btn-outline-dark" onclick="var q=document.getElementById('qty');var v=Math.min(99,parseInt(q.value)+1);q.value=v;document.getElementById('qtyDisplay').textContent=v;">
+                                    <button type="button" class="btn btn-outline-dark" aria-label="Increase quantity" onclick="var q=document.getElementById('qty');var v=Math.min(99,parseInt(q.value)+1);q.value=v;document.getElementById('qtyDisplay').textContent=v;">
                                         <i class="fa-solid fa-plus"></i>
                                     </button>
                                 </div>
@@ -153,7 +153,7 @@ require __DIR__ . '/header.php';
                         </div>
 
                         <div class="d-flex gap-2 flex-wrap">
-                            <button onclick="crustAddToCart(<?php echo (int)$food['id']; ?>, parseInt(document.getElementById('qty').value) || 1)" class="btn-crust-dark" style="padding:14px 28px;font-size:15px;">
+                            <button type="button" onclick="crustAddToCart(<?php echo (int)$food['id']; ?>, parseInt(document.getElementById('qty').value) || 1,this)" class="btn-crust-dark" style="padding:14px 28px;font-size:15px;">
                                 <i class="fa-solid fa-cart-plus"></i> Add to Cart
                             </button>
                             <form method="post" action="<?php echo BASE_URL; ?>/customer/food-details.php" style="display:inline;">
@@ -192,7 +192,7 @@ require __DIR__ . '/header.php';
                         <a href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo (int)$r['id']; ?>" style="text-decoration:none;color:inherit;display:block;">
                             <div style="height:160px;background:linear-gradient(135deg,#f5f5f5,#e8e8e8);display:flex;align-items:center;justify-content:center;overflow:hidden;">
                                 <?php if (!empty($r['image'])): ?>
-                                    <img src="<?php echo UPLOADS_URL.'/food/'.e($r['image']); ?>" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                                    <img src="<?php echo UPLOADS_URL.'/food/'.e($r['image']); ?>" alt="<?php echo e($r['name']); ?>" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
                                     <div style="display:none;width:100%;height:100%;align-items:center;justify-content:center;">
                                         <i class="fa-solid fa-burger" style="font-size:48px;color:var(--crust-yellow);"></i>
                                     </div>
@@ -207,7 +207,7 @@ require __DIR__ . '/header.php';
                             </a>
                             <div class="d-flex justify-content-between align-items-center mt-auto">
                                 <span style="font-weight:800;color:#111;font-size:16px;"><?php echo money($r['price']); ?></span>
-                                <button onclick="crustAddToCart(<?php echo (int)$r['id']; ?>,1)" class="btn-crust" style="padding:6px 12px;font-size:12px;"><i class="fa-solid fa-plus"></i></button>
+                                <button type="button" onclick="crustAddToCart(<?php echo (int)$r['id']; ?>,1,this)" class="btn-crust" style="padding:6px 12px;font-size:12px;" aria-label="Add <?php echo e($r['name']); ?> to cart"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
                             </div>
                         </div>
                     </div>

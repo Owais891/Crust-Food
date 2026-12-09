@@ -62,7 +62,7 @@ require __DIR__ . '/header.php';
 <section style="background:linear-gradient(135deg,#111 0%,#292929 100%);color:#fff;padding:40px 0;">
     <div class="container">
         <h1 style="font-weight:900;font-size:34px;margin:0;">
-            Get In <span style="color:var(--crust-yellow);">Touch</span>
+            Get In <span style="color:var(--crust-highlight);">Touch</span>
         </h1>
         <p style="color:#c5c5c5;margin:6px 0 0;">Have a question or feedback? We'd love to hear from you.</p>
     </div>

@@ -28,8 +28,8 @@
 .sidebar-brand a { display: flex; align-items: center; gap: 10px; color: #fff; font-size: 22px; font-weight: 800; }
 .brand-icon {
     width: 38px; height: 38px;
-    background: var(--crust-yellow);
-    color: var(--crust-black);
+    background: var(--crust-primary);
+    color: #fff;
     border-radius: 10px;
     display: flex; align-items: center; justify-content: center;
     font-size: 18px;
@@ -52,12 +52,12 @@
 .sidebar-nav .nav-link i { width: 20px; text-align: center; font-size: 16px; }
 .sidebar-nav .nav-link:hover { background: #1c1c1c; color: #fff; }
 .sidebar-nav .nav-link.active {
-    background: rgba(245,196,0,.12);
-    color: var(--crust-yellow);
-    border-left-color: var(--crust-yellow);
+    background: rgba(255,255,255,.1);
+    color: var(--crust-highlight);
+    border-left-color: var(--crust-highlight);
     font-weight: 600;
 }
-.sidebar-nav .nav-link.active i { color: var(--crust-yellow); }
+.sidebar-nav .nav-link.active i { color: var(--crust-highlight); }
 
 .sidebar-footer { border-top: 1px solid #2a2a2a; padding: 10px 0; }
 .sidebar-footer .nav-link { color: #b5b5b5; }
@@ -76,13 +76,14 @@
 /* ---------- Main content ---------- */
 .admin-content {
     flex: 1;
+    min-width: 0;
     margin-left: 260px;
     display: flex;
     flex-direction: column;
     min-height: 100vh;
     transition: margin .3s ease;
 }
-.admin-main { flex: 1; padding: 24px 28px; }
+.admin-main { flex: 1; min-width: 0; padding: 24px 28px; }
 .admin-footer {
     padding: 14px 28px;
     background: #fff;
@@ -162,8 +163,8 @@
 .nav-user-avatar {
     width: 38px; height: 38px;
     border-radius: 10px;
-    background: var(--crust-yellow);
-    color: var(--crust-black);
+    background: var(--crust-primary);
+    color: #fff;
     display: flex; align-items: center; justify-content: center;
     font-weight: 700;
 }

@@ -35,39 +35,45 @@ require __DIR__ . '/header.php';
     <div class="container">
         <div class="row align-items-center" style="position:relative;z-index:2;">
             <div class="col-lg-6 hero-content">
-                <span style="background:var(--crust-yellow);color:#111;padding:6px 16px;border-radius:20px;font-size:13px;font-weight:600;display:inline-block;margin-bottom:16px;">
+                <span style="background:var(--crust-primary);color:#fff;padding:6px 16px;border-radius:20px;font-size:13px;font-weight:600;display:inline-block;margin-bottom:16px;">
                     <i class="fa-solid fa-fire"></i> #1 Fast Food in Town
                 </span>
                 <h1 style="font-size:52px;font-weight:900;line-height:1.1;margin-bottom:18px;">
                     Fresh, Crispy &<br>
-                    <span style="color:var(--crust-yellow);">Delicious Food</span><br>
+                    <span style="color:var(--crust-highlight);">Delicious Food</span><br>
                     Made With Love
                 </h1>
                 <p style="font-size:16px;color:#c5c5c5;margin-bottom:28px;max-width:480px;">
                     Order from our wide range of burgers, pizzas, fried chicken and more.
                     Dine-in, takeaway or delivery - your choice!
                 </p>
+                <form method="get" action="<?php echo BASE_URL; ?>/customer/menu.php" class="home-search">
+                    <label class="visually-hidden" for="home-food-search">Search the menu</label>
+                    <input type="search" id="home-food-search" name="q" class="form-control"
+                           placeholder="Search burgers, pizza, and more" autocomplete="off">
+                    <button type="submit" class="btn-crust"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Search</button>
+                </form>
                 <div class="d-flex gap-3 flex-wrap">
                     <a href="<?php echo BASE_URL; ?>/customer/menu.php" class="btn-crust" style="padding:14px 30px;font-size:15px;">
                         <i class="fa-solid fa-burger"></i> Order Now
                     </a>
-                    <a href="<?php echo BASE_URL; ?>/customer/menu.php?cat=8" class="btn-outline-crust" style="padding:12px 28px;font-size:15px;border-color:var(--crust-yellow);color:var(--crust-yellow);">
+                    <a href="<?php echo BASE_URL; ?>/customer/menu.php?cat=8" class="btn-outline-crust" style="padding:12px 28px;font-size:15px;border-color:var(--crust-highlight);color:var(--crust-highlight);">
                         View Deals <i class="fa-solid fa-arrow-right"></i>
                     </a>
                 </div>
                 <div class="d-flex gap-4 mt-4 flex-wrap">
-                    <div><div style="font-size:28px;font-weight:800;color:var(--crust-yellow);">15+</div><small style="color:#999;">Menu Items</small></div>
-                    <div><div style="font-size:28px;font-weight:800;color:var(--crust-yellow);">30min</div><small style="color:#999;">Avg Delivery</small></div>
-                    <div><div style="font-size:28px;font-weight:800;color:var(--crust-yellow);">100%</div><small style="color:#999;">Fresh Food</small></div>
+                    <div><div style="font-size:28px;font-weight:800;color:var(--crust-highlight);">15+</div><small style="color:#ddd;">Menu Items</small></div>
+                    <div><div style="font-size:28px;font-weight:800;color:var(--crust-highlight);">30min</div><small style="color:#ddd;">Avg Delivery</small></div>
+                    <div><div style="font-size:28px;font-weight:800;color:var(--crust-highlight);">100%</div><small style="color:#ddd;">Fresh Food</small></div>
                 </div>
             </div>
             <div class="col-lg-6 text-center d-none d-lg-block">
                 <div style="position:relative;">
-                    <div style="font-size:280px;color:rgba(245,196,0,.12);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);">
+                    <div aria-hidden="true" style="font-size:280px;color:rgba(242,161,122,.12);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);">
                         <i class="fa-solid fa-pizza-slice"></i>
                     </div>
-                    <div style="position:relative;z-index:2;background:var(--crust-yellow);width:320px;height:320px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto;box-shadow:0 20px 60px rgba(245,196,0,.4);">
-                        <i class="fa-solid fa-burger" style="font-size:140px;color:#111;"></i>
+                    <div aria-hidden="true" style="position:relative;z-index:2;background:var(--crust-primary);width:320px;height:320px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto;box-shadow:0 20px 60px rgba(140,29,52,.3);">
+                        <i class="fa-solid fa-burger" style="font-size:140px;color:#fff;"></i>
                     </div>
                 </div>
             </div>
@@ -121,12 +127,12 @@ require __DIR__ . '/header.php';
                     <div class="food-card" style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.06);transition:all .2s;height:100%;">
                         <div style="height:180px;background:linear-gradient(135deg,#f5f5f5,#e8e8e8);display:flex;align-items:center;justify-content:center;position:relative;">
                             <?php if ($f['image']): ?>
-                                <img src="<?php echo UPLOADS_URL.'/food/'.$f['image']; ?>" style="width:100%;height:100%;object-fit:cover;" alt="">
+                                <img src="<?php echo UPLOADS_URL.'/food/'.e($f['image']); ?>" style="width:100%;height:100%;object-fit:cover;" alt="<?php echo e($f['name']); ?>">
                             <?php else: ?>
                                 <i class="fa-solid fa-burger" style="font-size:64px;color:var(--crust-yellow);"></i>
                             <?php endif; ?>
                             <?php if ($f['is_featured']): ?>
-                                <span style="position:absolute;top:10px;left:10px;background:var(--crust-yellow);color:#111;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;"><i class="fa-solid fa-star"></i> Featured</span>
+                                <span style="position:absolute;top:10px;left:10px;background:var(--crust-primary);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;"><i class="fa-solid fa-star" aria-hidden="true"></i> Featured</span>
                             <?php endif; ?>
                         </div>
                         <div style="padding:16px;">
@@ -135,7 +141,7 @@ require __DIR__ . '/header.php';
                             <p style="color:#777;font-size:12px;margin-bottom:12px;height:32px;overflow:hidden;"><?php echo e($f['description']); ?></p>
                             <div class="d-flex justify-content-between align-items-center">
                                 <span style="font-weight:800;color:#111;font-size:18px;"><?php echo money($f['price']); ?></span>
-                                <button onclick="crustAddToCart(<?php echo $f['id']; ?>,1)" class="btn-crust" style="padding:7px 14px;font-size:13px;"><i class="fa-solid fa-plus"></i> Add</button>
+                                <button type="button" onclick="crustAddToCart(<?php echo (int)$f['id']; ?>,1,this)" class="btn-crust" style="padding:7px 14px;font-size:13px;" aria-label="Add <?php echo e($f['name']); ?> to cart"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add</button>
                             </div>
                         </div>
                     </div>
@@ -152,18 +158,18 @@ require __DIR__ . '/header.php';
             <div style="position:absolute;right:-40px;top:-40px;font-size:200px;color:rgba(245,196,0,.08);"><i class="fa-solid fa-tags"></i></div>
             <div class="row align-items-center position-relative" style="z-index:2;">
                 <div class="col-md-7">
-                    <span style="background:var(--crust-yellow);color:#111;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:700;">SPECIAL OFFERS</span>
-                    <h2 style="color:#fff;font-weight:900;font-size:36px;margin:14px 0 10px;">Save Big With Our<br><span style="color:var(--crust-yellow);">Combo Deals</span></h2>
+                    <span style="background:var(--crust-primary);color:#fff;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:700;">SPECIAL OFFERS</span>
+                    <h2 style="color:#fff;font-weight:900;font-size:36px;margin:14px 0 10px;">Save Big With Our<br><span style="color:var(--crust-highlight);">Combo Deals</span></h2>
                     <p style="color:#bbb;margin-bottom:20px;">Perfect for sharing with family and friends. More food, less price!</p>
                     <a href="<?php echo BASE_URL; ?>/customer/menu.php?cat=8" class="btn-crust" style="padding:12px 28px;">Browse All Deals <i class="fa-solid fa-arrow-right"></i></a>
                 </div>
                 <div class="col-md-5 d-none d-md-block">
                     <?php if ($deals): $d = $deals[0]; ?>
                     <div style="background:rgba(245,196,0,.1);border:2px solid var(--crust-yellow);border-radius:16px;padding:20px;text-align:center;">
-                        <i class="fa-solid fa-tags" style="font-size:48px;color:var(--crust-yellow);"></i>
+                        <i class="fa-solid fa-tags" style="font-size:48px;color:var(--crust-highlight);" aria-hidden="true"></i>
                         <h4 style="color:#fff;margin:10px 0 4px;"><?php echo e($d['name']); ?></h4>
                         <p style="color:#bbb;font-size:13px;"><?php echo e($d['description']); ?></p>
-                        <div style="font-size:28px;font-weight:900;color:var(--crust-yellow);"><?php echo money($d['price']); ?></div>
+                        <div style="font-size:28px;font-weight:900;color:var(--crust-highlight);"><?php echo money($d['price']); ?></div>
                     </div>
                     <?php endif; ?>
                 </div>
@@ -186,11 +192,11 @@ require __DIR__ . '/header.php';
                     <div class="food-card" style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.06);height:100%;">
                         <div style="height:160px;background:linear-gradient(135deg,#f5f5f5,#e8e8e8);display:flex;align-items:center;justify-content:center;position:relative;">
                             <?php if ($f['image']): ?>
-                                <img src="<?php echo UPLOADS_URL.'/food/'.$f['image']; ?>" style="width:100%;height:100%;object-fit:cover;" alt="">
+                                <img src="<?php echo UPLOADS_URL.'/food/'.e($f['image']); ?>" style="width:100%;height:100%;object-fit:cover;" alt="<?php echo e($f['name']); ?>">
                             <?php else: ?>
                                 <i class="fa-solid fa-crown" style="font-size:48px;color:var(--crust-yellow);"></i>
                             <?php endif; ?>
-                            <span style="position:absolute;top:10px;right:10px;background:#111;color:var(--crust-yellow);font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;">
+                            <span style="position:absolute;top:10px;right:10px;background:#111;color:var(--crust-highlight);font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;">
                                 <i class="fa-solid fa-fire"></i> <?php echo (int)$f['sold']; ?> sold
                             </span>
                         </div>
@@ -198,7 +204,7 @@ require __DIR__ . '/header.php';
                             <h5 style="font-weight:700;margin:0 0 6px;font-size:16px;"><?php echo e($f['name']); ?></h5>
                             <div class="d-flex justify-content-between align-items-center">
                                 <span style="font-weight:800;color:#111;font-size:18px;"><?php echo money($f['price']); ?></span>
-                                <button onclick="crustAddToCart(<?php echo $f['id']; ?>,1)" class="btn-crust" style="padding:7px 14px;font-size:13px;"><i class="fa-solid fa-plus"></i></button>
+                                <button type="button" onclick="crustAddToCart(<?php echo (int)$f['id']; ?>,1,this)" class="btn-crust" style="padding:7px 14px;font-size:13px;" aria-label="Add <?php echo e($f['name']); ?> to cart"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
                             </div>
                         </div>
                     </div>
@@ -226,12 +232,12 @@ require __DIR__ . '/header.php';
             ?>
             <div class="col-md-4">
                 <div style="background:var(--crust-light-gray);border-radius:16px;padding:24px;height:100%;">
-                    <div style="color:var(--crust-yellow);font-size:18px;margin-bottom:10px;">
+                    <div style="color:var(--crust-accent);font-size:18px;margin-bottom:10px;" aria-label="5 out of 5 stars">
                         <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
                     </div>
                     <p style="color:#555;font-size:14px;font-style:italic;margin-bottom:16px;">"<?php echo e($t['text']); ?>"</p>
                     <div style="display:flex;align-items:center;gap:10px;">
-                        <div style="width:40px;height:40px;background:var(--crust-yellow);color:#111;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;"><?php echo e(strtoupper(substr($t['name'],0,1))); ?></div>
+                        <div style="width:40px;height:40px;background:var(--crust-primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;" aria-hidden="true"><?php echo e(strtoupper(substr($t['name'],0,1))); ?></div>
                         <strong><?php echo e($t['name']); ?></strong>
                     </div>
                 </div>

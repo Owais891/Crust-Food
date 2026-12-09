@@ -6,19 +6,22 @@
 $page_title = $page_title ?? 'Dashboard';
 $user = current_user();
 ?>
-<nav class="crust-navbar">
-    <button class="btn-menu" id="sidebarToggle"><i class="fa-solid fa-bars"></i></button>
+<nav class="crust-navbar" aria-label="Admin toolbar">
+    <button type="button" class="btn-menu" id="sidebarToggle" aria-controls="crustSidebar" aria-expanded="false" aria-label="Open admin navigation">
+        <i class="fa-solid fa-bars" aria-hidden="true"></i>
+    </button>
     <h1 class="navbar-title"><?php echo e($page_title); ?></h1>
 
     <div class="navbar-right">
         <form class="navbar-search d-none d-md-flex" action="<?php echo BASE_URL; ?>/admin/orders/" method="get">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" name="q" class="form-control" placeholder="Search order number...">
+            <label class="visually-hidden" for="admin-order-search">Search order number</label>
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" id="admin-order-search" name="q" class="form-control" placeholder="Search order number..." autocomplete="off">
         </form>
 
         <div class="dropdown">
-            <button class="nav-icon-btn" data-bs-toggle="dropdown" aria-expanded="false">
-                <i class="fa-solid fa-bell"></i>
+            <button type="button" class="nav-icon-btn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+                <i class="fa-solid fa-bell" aria-hidden="true"></i>
                 <span class="badge-dot"></span>
             </button>
             <div class="dropdown-menu dropdown-menu-end notif-menu">
@@ -41,7 +44,7 @@ $user = current_user();
         </div>
 
         <div class="dropdown">
-            <button class="nav-user" data-bs-toggle="dropdown" aria-expanded="false">
+            <button type="button" class="nav-user" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for <?php echo e($user['name'] ?? 'Admin'); ?>">
                 <span class="nav-user-avatar"><?php echo e(strtoupper(substr($user['name'] ?? 'A',0,1))); ?></span>
                 <span class="nav-user-info">
                     <span class="nav-user-name"><?php echo e($user['name'] ?? 'Admin'); ?></span>

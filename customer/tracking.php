@@ -86,10 +86,10 @@ require __DIR__ . '/header.php';
 <section style="background:linear-gradient(135deg,#111 0%,#292929 100%);color:#fff;padding:32px 0;">
     <div class="container">
         <h1 style="font-weight:900;font-size:30px;margin:0;">
-            <i class="fa-solid fa-location-arrow me-2" style="color:var(--crust-yellow);"></i>
-            Track <span style="color:var(--crust-yellow);">Order</span>
+            <i class="fa-solid fa-location-arrow me-2" style="color:var(--crust-highlight);" aria-hidden="true"></i>
+            Track <span style="color:var(--crust-highlight);">Order</span>
         </h1>
-        <p style="color:#c5c5c5;margin:6px 0 0;">Follow your order from kitchen to your doorstep in real time.</p>
+        <p style="color:#c5c5c5;margin:6px 0 0;">Follow your order from preparation through completion.</p>
     </div>
 </section>
 
@@ -109,14 +109,15 @@ require __DIR__ . '/header.php';
                                 <p style="color:#777;">Find your order using the order number from your confirmation email or receipt.</p>
                             </div>
                             <?php if ($error): ?>
-                                <div class="alert alert-danger" style="font-size:13px;">
+                                <div class="alert alert-danger" role="alert" style="font-size:13px;">
                                     <i class="fa-solid fa-circle-exclamation me-2"></i><?php echo $error; ?>
                                 </div>
                             <?php endif; ?>
                             <form method="get" action="<?php echo BASE_URL; ?>/customer/tracking.php" data-validate>
                                 <div class="input-group input-group-lg mb-3">
-                                    <span class="input-group-text" style="background:var(--crust-light-gray);"><i class="fa-solid fa-hashtag"></i></span>
-                                    <input type="text" name="number" class="form-control form-control-lg" placeholder="e.g. ORD-20241202-AB12" data-rules="required" autofocus value="<?php echo e($_GET['number'] ?? ''); ?>">
+                                    <label class="visually-hidden" for="order-number">Order number</label>
+                                    <span class="input-group-text" style="background:var(--crust-light-gray);" aria-hidden="true"><i class="fa-solid fa-hashtag"></i></span>
+                                    <input type="text" id="order-number" name="number" class="form-control form-control-lg" placeholder="e.g. ORD-20241202-AB12" data-rules="required" required autofocus value="<?php echo e($_GET['number'] ?? ''); ?>">
                                     <button type="submit" class="btn-crust" style="padding:0 24px;">Track</button>
                                 </div>
                                 <div data-error-for="number" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
@@ -177,7 +178,7 @@ require __DIR__ . '/header.php';
                                     <?php endif; ?>
                                 </div>
                             <?php else: ?>
-                                <ul style="list-style:none;padding:0;margin:0;">
+                                <ul aria-label="Order progress" style="list-style:none;padding:0;margin:0;">
                                     <?php foreach ($timelineSteps as $i => $step):
                                         $done = $i <= $currentIdx;
                                         $isCurrent = $i === $currentIdx;
@@ -188,13 +189,13 @@ require __DIR__ . '/header.php';
                                         $label = ORDER_STATUS_LABELS[$step] ?? ucfirst($step);
                                         if ($step === 'ready' && $order['order_type'] === 'delivery') $label = 'Ready for Pickup';
                                     ?>
-                                        <li style="display:flex;gap:14px;padding-bottom:18px;position:relative;">
+                                        <li<?php echo $isCurrent ? ' aria-current="step"' : ''; ?> style="display:flex;gap:14px;padding-bottom:18px;position:relative;">
                                             <!-- connector -->
                                             <?php if ($i < count($timelineSteps) - 1): ?>
-                                                <div style="position:absolute;left:14px;top:30px;bottom:0;width:2px;background:<?php echo $done ? 'var(--crust-yellow)' : '#e6e6e6'; ?>;"></div>
+                                                <div aria-hidden="true" style="position:absolute;left:14px;top:30px;bottom:0;width:2px;background:<?php echo $done ? 'var(--crust-primary)' : '#e6e6e6'; ?>;"></div>
                                             <?php endif; ?>
                                             <!-- circle -->
-                                            <div style="width:30px;height:30px;border-radius:50%;background:<?php echo $done ? 'var(--crust-yellow)' : '#fff'; ?>;border:2px solid <?php echo $done ? 'var(--crust-yellow)' : '#e6e6e6'; ?>;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#111;font-size:13px;font-weight:700;">
+                                            <div aria-hidden="true" style="width:30px;height:30px;border-radius:50%;background:<?php echo $done ? 'var(--crust-primary)' : '#fff'; ?>;border:2px solid <?php echo $done ? 'var(--crust-primary)' : '#e6e6e6'; ?>;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:<?php echo $done ? '#fff' : 'var(--crust-text-muted)'; ?>;font-size:13px;font-weight:700;">
                                                 <?php if ($done): ?><i class="fa-solid fa-check"></i><?php else: echo $i + 1; endif; ?>
                                             </div>
                                             <!-- content -->

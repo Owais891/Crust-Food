@@ -13,8 +13,8 @@
     .dashboard-stats { grid-template-columns: repeat(2, 1fr); }
     .grid-2-even { grid-template-columns: 1fr; }
 
-    .crust-sidebar { transform: translateX(-100%); }
-    .crust-sidebar.open { transform: translateX(0); }
+    .crust-sidebar { transform: translateX(-100%); visibility: hidden; }
+    .crust-sidebar.open { transform: translateX(0); visibility: visible; }
     .admin-content { margin-left: 0; }
     .btn-menu { display: inline-flex; align-items: center; }
     .navbar-search { display: none !important; }
@@ -38,6 +38,12 @@
     .tables-grid { grid-template-columns: repeat(2, 1fr); }
     .filter-bar { flex-direction: column; align-items: stretch; }
     .filter-bar .form-group { width: 100%; }
+    .site-nav .container { max-width: 100%; }
+    .home-search { flex-wrap: nowrap; }
+    .auth-card { margin: 0 12px; }
+    .auth-right { min-width: 0; }
+    .chart-wrapper { height: 240px; }
+    .crust-card .card-body { overflow-wrap: anywhere; }
 }
 
 /* ---------- Small mobile ---------- */
@@ -45,6 +51,8 @@
     .dashboard-stats { grid-template-columns: 1fr; }
     .tables-grid { grid-template-columns: 1fr; }
     .admin-footer { flex-direction: column; gap: 4px; text-align: center; }
+    .admin-main { padding: 12px; }
+    .home-search .btn-crust { padding-right: 12px; padding-left: 12px; }
 }
 
 /* ---------- Customer website responsive ---------- */

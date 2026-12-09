@@ -126,10 +126,10 @@ require __DIR__ . '/../../includes/header.php';
 </div>
 
 <!-- Filter bar -->
-<form method="get" class="filter-bar">
+<form method="get" class="filter-bar" aria-label="Filter orders">
     <div class="form-group">
-        <label>Status</label>
-        <select name="status" class="form-select">
+        <label for="filter-status">Status</label>
+        <select id="filter-status" name="status" class="form-select">
             <option value="">All statuses</option>
             <?php foreach (ORDER_STATUSES as $s): ?>
                 <option value="<?php echo e($s); ?>" <?php echo $status === $s ? 'selected' : ''; ?>>
@@ -139,8 +139,8 @@ require __DIR__ . '/../../includes/header.php';
         </select>
     </div>
     <div class="form-group">
-        <label>Order Type</label>
-        <select name="order_type" class="form-select">
+        <label for="filter-order-type">Order Type</label>
+        <select id="filter-order-type" name="order_type" class="form-select">
             <option value="">All types</option>
             <?php foreach (ORDER_TYPE_LABELS as $key => $label): ?>
                 <option value="<?php echo e($key); ?>" <?php echo $type === $key ? 'selected' : ''; ?>>
@@ -150,17 +150,17 @@ require __DIR__ . '/../../includes/header.php';
         </select>
     </div>
     <div class="form-group" style="min-width:220px;">
-        <label>Search</label>
-        <input type="text" name="search" class="form-control" placeholder="Order #, customer, phone"
+        <label for="filter-search">Search</label>
+        <input type="search" id="filter-search" name="search" class="form-control" placeholder="Order #, customer, phone"
                value="<?php echo e($search); ?>">
     </div>
     <div class="form-group">
-        <label>From</label>
-        <input type="date" name="date_from" class="form-control" value="<?php echo e($dateFrom); ?>">
+        <label for="filter-date-from">From</label>
+        <input type="date" id="filter-date-from" name="date_from" class="form-control" value="<?php echo e($dateFrom); ?>">
     </div>
     <div class="form-group">
-        <label>To</label>
-        <input type="date" name="date_to" class="form-control" value="<?php echo e($dateTo); ?>">
+        <label for="filter-date-to">To</label>
+        <input type="date" id="filter-date-to" name="date_to" class="form-control" value="<?php echo e($dateTo); ?>">
     </div>
     <div class="form-group">
         <button type="submit" class="btn-crust"><i class="fa-solid fa-filter"></i> Filter</button>
@@ -182,17 +182,18 @@ require __DIR__ . '/../../includes/header.php';
         <?php else: ?>
             <div class="table-responsive">
                 <table class="table-crust">
+                    <caption class="visually-hidden">Orders matching the selected filters</caption>
                     <thead>
                         <tr>
-                            <th>Order #</th>
-                            <th>Customer</th>
-                            <th>Type</th>
-                            <th>Items</th>
-                            <th>Total</th>
-                            <th>Payment</th>
-                            <th>Status</th>
-                            <th>Date</th>
-                            <th>Actions</th>
+                            <th scope="col">Order #</th>
+                            <th scope="col">Customer</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Items</th>
+                            <th scope="col">Total</th>
+                            <th scope="col">Payment</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Date</th>
+                            <th scope="col">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -233,17 +234,17 @@ require __DIR__ . '/../../includes/header.php';
                                 </td>
                                 <td>
                                     <a href="<?php echo BASE_URL; ?>/admin/orders/view.php?id=<?php echo (int)$o['id']; ?>"
-                                       class="action-btn" title="View"><i class="fa-solid fa-eye"></i></a>
+                                       class="action-btn" aria-label="View order <?php echo e($o['order_number']); ?>"><i class="fa-solid fa-eye" aria-hidden="true"></i></a>
                                     <a href="<?php echo BASE_URL; ?>/admin/orders/print.php?id=<?php echo (int)$o['id']; ?>"
-                                       class="action-btn" title="Print" target="_blank"><i class="fa-solid fa-print"></i></a>
+                                       class="action-btn" aria-label="Print order <?php echo e($o['order_number']); ?>" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-print" aria-hidden="true"></i></a>
                                     <?php if ($o['status'] === 'pending'): ?>
                                         <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/delete.php"
                                               onsubmit="return confirm('Delete order <?php echo e($o['order_number']); ?>? This cannot be undone.');"
                                               style="display:inline;">
                                             <input type="hidden" name="csrf_token" value="<?php echo csrf_token(); ?>">
                                             <input type="hidden" name="id" value="<?php echo (int)$o['id']; ?>">
-                                            <button type="submit" class="action-btn danger" title="Delete">
-                                                <i class="fa-solid fa-trash"></i>
+                                            <button type="submit" class="action-btn danger" aria-label="Delete order <?php echo e($o['order_number']); ?>" title="Delete order">
+                                                <i class="fa-solid fa-trash" aria-hidden="true"></i>
                                             </button>
                                         </form>
                                     <?php endif; ?>
@@ -261,19 +262,19 @@ require __DIR__ . '/../../includes/header.php';
                 unset($queryParams['page']);
                 $baseQs = http_build_query($queryParams);
                 ?>
-                <ul class="pagination-crust">
+                <nav aria-label="Order pages"><ul class="pagination-crust">
                     <?php if ($page > 1): ?>
                         <li><a href="?<?php echo $baseQs ? $baseQs . '&page=' . ($page - 1) : 'page=' . ($page - 1); ?>">&laquo; Prev</a></li>
                     <?php endif; ?>
                     <?php for ($i = 1; $i <= $totalPage; $i++): ?>
                         <li class="<?php echo $i === $page ? 'active' : ''; ?>">
-                            <a href="?<?php echo $baseQs ? $baseQs . '&page=' . $i : 'page=' . $i; ?>"><?php echo $i; ?></a>
+                            <a href="?<?php echo $baseQs ? $baseQs . '&page=' . $i : 'page=' . $i; ?>" <?php echo $i === $page ? 'aria-current="page"' : ''; ?>><?php echo $i; ?></a>
                         </li>
                     <?php endfor; ?>
                     <?php if ($page < $totalPage): ?>
                         <li><a href="?<?php echo $baseQs ? $baseQs . '&page=' . ($page + 1) : 'page=' . ($page + 1); ?>">Next &raquo;</a></li>
                     <?php endif; ?>
-                </ul>
+                </ul></nav>
             <?php endif; ?>
         <?php endif; ?>
     </div>
