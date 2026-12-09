@@ -9,7 +9,10 @@ require_once __DIR__ . '/../includes/functions.php';
 
 /* Already logged in? Bounce to home or redirect target. */
 if (is_customer_logged_in()) {
-    $redirect = $_GET['redirect'] ?? (BASE_URL . '/customer/index.php');
+    $redirect = safe_local_redirect_url(
+        $_GET['redirect'] ?? '',
+        BASE_URL . '/customer/index.php'
+    );
     redirect($redirect);
 }
 
@@ -38,7 +41,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             log_activity('Customer Login', 'auth', 'Customer logged in: ' . $cust['email']);
             set_flash('success', 'Welcome back, ' . $cust['name'] . '!');
 
-            $redirect = $_GET['redirect'] ?? (BASE_URL . '/customer/index.php');
+            $redirect = safe_local_redirect_url(
+                $_GET['redirect'] ?? '',
+                BASE_URL . '/customer/index.php'
+            );
             redirect($redirect);
         }
     }

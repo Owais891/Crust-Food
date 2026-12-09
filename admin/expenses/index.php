@@ -206,7 +206,7 @@ require __DIR__ . '/../../includes/header.php';
                                 </td>
                                 <td>
                                     <?php if (!empty($ex['receipt'])): ?>
-                                        <a href="<?php echo e(UPLOADS_URL . '/expenses/' . $ex['receipt']); ?>" target="_blank"
+                                        <a href="<?php echo BASE_URL; ?>/admin/expenses/receipt.php?id=<?php echo (int)$ex['id']; ?>" target="_blank"
                                            class="action-btn" title="View receipt"><i class="fa-solid fa-file-invoice"></i></a>
                                     <?php else: ?>
                                         <span class="text-muted">—</span>

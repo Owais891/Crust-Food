@@ -5,10 +5,12 @@
  */
 
 if (session_status() === PHP_SESSION_NONE) {
+    ini_set('session.use_strict_mode', '1');
     session_name(SESSION_NAME);
     session_set_cookie_params([
         'lifetime' => SESSION_LIFETIME,
         'path'     => '/',
+        'secure'   => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
@@ -32,6 +34,46 @@ function redirect($url)
     exit;
 }
 
+/** Restrict post-authentication redirects to paths on this application origin. */
+function safe_local_redirect_url($url, $fallback)
+{
+    if (!is_string($url)) {
+        return $fallback;
+    }
+
+    $url = trim($url);
+    if ($url === '' || preg_match('/[\r\n]/', $url)) {
+        return $fallback;
+    }
+
+    $target = parse_url($url);
+    $base = parse_url(BASE_URL);
+    if ($target === false || $base === false || empty($target['path'])) {
+        return $fallback;
+    }
+
+    $basePath = rtrim($base['path'] ?? '', '/');
+    $requiredPrefix = $basePath === '' ? '/' : $basePath . '/';
+    if ($target['path'][0] !== '/' || strpos($target['path'], $requiredPrefix) !== 0) {
+        return $fallback;
+    }
+
+    if (isset($target['scheme']) || isset($target['host'])) {
+        if (
+            !isset($target['scheme'], $target['host'])
+            || strtolower($target['scheme']) !== strtolower($base['scheme'] ?? '')
+            || strtolower($target['host']) !== strtolower($base['host'] ?? '')
+            || ($target['port'] ?? null) !== ($base['port'] ?? null)
+            || isset($target['user'])
+            || isset($target['pass'])
+        ) {
+            return $fallback;
+        }
+    }
+
+    return $url;
+}
+
 /** Generate a CSRF token (stored in session). */
 function csrf_token()
 {
@@ -48,11 +90,19 @@ function csrf_field()
 }
 
 /** Verify the CSRF token sent with a POST request. */
+function csrf_token_is_valid($expected, $provided)
+{
+    return is_string($expected)
+        && $expected !== ''
+        && is_string($provided)
+        && $provided !== ''
+        && hash_equals($expected, $provided);
+}
+
 function csrf_verify()
 {
-    $token = $_POST['csrf_token'] ?? '';
-    if (!hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
-        http_response_code(419);
+    if (!csrf_token_is_valid($_SESSION['csrf_token'] ?? '', $_POST['csrf_token'] ?? '')) {
+        http_response_code(403);
         die('CSRF token mismatch. Please go back and try again.');
     }
 }
@@ -292,26 +342,67 @@ function get_flash()
  |  Uploads
  +----------------------------------------------------------------*/
 
+function upload_mime_type_matches($extension, $tmpPath)
+{
+    if (!is_string($extension) || !is_string($tmpPath)) {
+        return false;
+    }
+
+    $mimeTypes = [
+        'jpg'  => ['image/jpeg'],
+        'jpeg' => ['image/jpeg'],
+        'png'  => ['image/png'],
+        'gif'  => ['image/gif'],
+        'webp' => ['image/webp'],
+        'pdf'  => ['application/pdf'],
+    ];
+    $extension = strtolower($extension);
+    if (!isset($mimeTypes[$extension]) || !is_file($tmpPath) || !class_exists('finfo')) {
+        return false;
+    }
+
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($tmpPath);
+    return is_string($mime) && in_array($mime, $mimeTypes[$extension], true);
+}
+
 function upload_file($field, $target_dir, $allowed = ['jpg','jpeg','png','gif','webp'])
 {
-    if (empty($_FILES[$field]['name']) || $_FILES[$field]['error'] === UPLOAD_ERR_NO_FILE) {
+    if (!isset($_FILES[$field])) {
         return null;
     }
-    if ($_FILES[$field]['error'] !== UPLOAD_ERR_OK) {
-        return ['error' => 'Upload failed (code ' . $_FILES[$field]['error'] . ')'];
+    $file = $_FILES[$field];
+    if (
+        !is_array($file)
+        || !isset($file['name'], $file['error'], $file['tmp_name'], $file['size'])
+        || !is_string($file['name'])
+        || !is_int($file['error'])
+        || !is_string($file['tmp_name'])
+        || !is_int($file['size'])
+        || $file['size'] < 0
+    ) {
+        return ['error' => 'Invalid upload data.'];
     }
-    $ext = strtolower(pathinfo($_FILES[$field]['name'], PATHINFO_EXTENSION));
+    if ($file['name'] === '' || $file['error'] === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        return ['error' => 'Upload failed (code ' . $file['error'] . ')'];
+    }
+    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
     if (!in_array($ext, $allowed)) {
         return ['error' => 'File type not allowed. Allowed: ' . implode(', ', $allowed)];
     }
-    if ($_FILES[$field]['size'] > 5 * 1024 * 1024) {
+    if ($file['size'] > 5 * 1024 * 1024) {
         return ['error' => 'File too large (max 5 MB).'];
     }
+    if (!upload_mime_type_matches($ext, $file['tmp_name'])) {
+        return ['error' => 'File contents do not match the selected file type.'];
+    }
     $dir = ROOT_PATH . '/uploads/' . $target_dir;
-    if (!is_dir($dir)) mkdir($dir, 0777, true);
+    if (!is_dir($dir)) mkdir($dir, 0755, true);
     $name = date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
     $path = $dir . '/' . $name;
-    if (!move_uploaded_file($_FILES[$field]['tmp_name'], $path)) {
+    if (!move_uploaded_file($file['tmp_name'], $path)) {
         return ['error' => 'Could not save uploaded file.'];
     }
     return ['file' => $name, 'url' => UPLOADS_URL . '/' . $target_dir . '/' . $name];

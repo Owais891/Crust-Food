@@ -193,7 +193,7 @@ require __DIR__ . '/../../includes/header.php';
                         <label class="form-label">Receipt</label>
                         <?php if (!empty($form['receipt'])): ?>
                             <div class="d-flex align-items-center gap-3 mb-2">
-                                <a href="<?php echo e(UPLOADS_URL . '/expenses/' . $form['receipt']); ?>" target="_blank"
+                                <a href="<?php echo BASE_URL; ?>/admin/expenses/receipt.php?id=<?php echo (int)$id; ?>" target="_blank"
                                    class="btn-outline-crust"><i class="fa-solid fa-file-invoice"></i> View Receipt</a>
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" name="remove_receipt" value="1" id="rmv">

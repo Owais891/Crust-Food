@@ -32,8 +32,8 @@ function db()
         try {
             $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
         } catch (PDOException $e) {
-            die('Database connection failed: ' . htmlspecialchars($e->getMessage())
-                . '<br><br>Please make sure:<br>'
+            error_log('Database connection failed: ' . $e->getMessage());
+            die('Database connection failed. Check the server error log and verify:<br>'
                 . '1. XAMPP / MySQL is running.<br>'
                 . '2. The database <b>crust_food_db</b> has been imported from <code>database/database.sql</code>.<br>'
                 . '3. Credentials in <code>config/database.php</code> are correct.');

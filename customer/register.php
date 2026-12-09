@@ -59,7 +59,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             log_activity('Customer Register', 'auth', 'New customer registered: ' . $email);
             set_flash('success', 'Welcome to CRUST FOOD, ' . $name . '! Your account is ready.');
 
-            $redirect = $_GET['redirect'] ?? (BASE_URL . '/customer/index.php');
+            $redirect = safe_local_redirect_url(
+                $_GET['redirect'] ?? '',
+                BASE_URL . '/customer/index.php'
+            );
             redirect($redirect);
         } catch (Throwable $ex) {
             error_log('Customer registration failed: ' . $ex->getMessage());

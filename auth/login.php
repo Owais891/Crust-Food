@@ -41,7 +41,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             db()->prepare('UPDATE users SET last_login = NOW() WHERE id = ?')->execute([$user['id']]);
             log_activity('Login', 'auth', 'User logged in: ' . $user['username']);
 
-            $redirect = $_GET['redirect'] ?? (BASE_URL . '/admin/dashboard/');
+            $redirect = safe_local_redirect_url(
+                $_GET['redirect'] ?? '',
+                BASE_URL . '/admin/dashboard/'
+            );
             redirect($redirect);
         }
     }
