@@ -28,8 +28,8 @@ A practical guide to using every module of the CRUST FOOD Restaurant Management 
 
 1. Go to http://localhost/crust-food/auth/login.php
 2. Enter:
-   - **Username**: `admin`
-   - **Password**: `Admin@2024`
+   - **Username/email**: `crusthouse@gmail.com`
+   - **Password**: use the password provided by the system administrator
 3. Click **Sign In**
 
 ### Forgot Password

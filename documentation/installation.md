@@ -61,14 +61,11 @@ define('DB_PASS', '');    // <-- change this if you set a MySQL password
 
 > Default XAMPP has no MySQL password (empty string), so no change is usually needed.
 
-### 6. Set the Admin Password (IMPORTANT)
+### 6. Admin Login
 
-The database ships with a placeholder password hash. You must set the real password once:
-
-1. Open browser → http://localhost/crust-food/auth/setup_admin.php
-2. Click the **"Set Admin Password Now"** button
-3. You'll see a success message: password is now `Admin@2024`
-4. **Delete `auth/setup_admin.php`** from the server for security
+The database seeds the Super Admin account. If an existing installation needs
+the seeded credentials restored, run `php auth/setup_admin.php` from the project
+directory. This reset utility is available only from the command line.
 
 ### 7. Access the System
 
@@ -79,8 +76,8 @@ The database ships with a placeholder password hash. You must set the real passw
 
 ### 8. Login
 
-- **Username**: `admin`
-- **Password**: `Admin@2024`
+- **Username/email**: `crusthouse@gmail.com`
+- **Password**: use the password provided by the system administrator
 
 ---
 
@@ -122,7 +119,7 @@ All settings are editable via Admin Panel → Settings, or directly in the `sett
 - [ ] Project copied to htdocs
 - [ ] Database imported successfully
 - [ ] `config/database.php` credentials correct
-- [ ] `auth/setup_admin.php` run once (then deleted)
+- [ ] Admin login verified
 - [ ] Can log in to admin panel at `/auth/login.php`
 - [ ] Customer website loads at `/`
 - [ ] Can add a food item with an image

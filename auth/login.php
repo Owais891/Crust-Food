@@ -80,8 +80,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .input-group-crust input { padding-left: 42px; }
         .btn-login { background: var(--crust-yellow); color: var(--crust-black); border: none; padding: 13px; border-radius: 10px; font-weight: 700; font-size: 15px; width: 100%; transition: all .2s ease; }
         .btn-login:hover { background: var(--crust-black); color: var(--crust-yellow); }
-        .demo-creds { background: var(--crust-light-gray); border-radius: 10px; padding: 14px; margin-top: 20px; font-size: 12px; }
-        .demo-creds strong { color: var(--crust-black); }
         @media (max-width: 768px) { .login-wrapper { grid-template-columns: 1fr; } .login-left { display: none; } }
     </style>
 </head>
@@ -118,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <label class="form-label">Username or Email</label>
                     <div class="input-group-crust">
                         <i class="fa-solid fa-user icon"></i>
-                        <input type="text" name="username" class="form-control form-control-lg-crust" placeholder="admin" data-rules="required" autofocus>
+                        <input type="text" name="username" class="form-control form-control-lg-crust" placeholder="Username or email" data-rules="required" autofocus>
                     </div>
                     <div data-error-for="username" class="text-danger mt-1" style="font-size:12px;display:none;"></div>
                 </div>
@@ -139,12 +137,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
                 <button type="submit" class="btn-login">Sign In <i class="fa-solid fa-arrow-right ms-1"></i></button>
             </form>
-
-            <div class="demo-creds">
-                <strong><i class="fa-solid fa-circle-info me-1"></i>Default credentials:</strong><br>
-                Username: <code>admin</code> &nbsp; Password: <code>Admin@2024</code><br>
-                <small class="text-muted">Run <code>auth/setup_admin.php</code> once if login fails.</small>
-            </div>
 
             <p class="text-center mt-3" style="font-size:13px;">
                 Are you a customer? <a href="<?php echo BASE_URL; ?>/customer/login.php" style="color:var(--crust-black);font-weight:600;">Customer Login</a>

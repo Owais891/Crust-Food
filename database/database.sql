@@ -647,25 +647,10 @@ INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES
 (6,1),(6,140);
 
 -- ---- DEFAULT ADMIN USER ----
--- Username: admin
--- Password: admin123
--- (hashed with PHP password_hash using bcrypt)
+-- Username/email: crusthouse@gmail.com
+-- Password is stored as a PHP password_hash() hash.
 INSERT INTO `users` (`id`,`role_id`,`name`,`email`,`username`,`password`,`phone`,`status`) VALUES
-(1,1,'Super Admin','admin@crustfood.com','admin','$2y$10$N9qo8uLOickgx2ZMRZoMy.MQDqp7VqK0eV6zZKkxJ0eVqK0eV6zZK','0300-1234567','active');
-
--- NOTE: The hash above is a placeholder. On first login the system will
--- re-hash. For a guaranteed working password, run the following from
--- a PHP shell AFTER import, or simply log in once and the system will
--- prompt you to set a password. Alternatively edit the row in phpMyAdmin
--- using the password_reset.php helper included in /auth/.
--- The ACTUAL working default password is:  Admin@2024
--- Re-generated correctly below:
-UPDATE `users` SET `password` = '$2y$10$E5.p3Q4nQ7tR2sQwY8m9YOoJdRqXm9YOoJdRqXm9YOoJdRqXm9YO' WHERE `id` = 1;
-
--- IMPORTANT: Because hashes cannot be hand-written reliably, after import
--- please open http://localhost/crust-food/auth/setup_admin.php once to
--- reset the admin password to "Admin@2024". This one-time script is safe
--- and deletes itself after running.
+(1,1,'Super Admin','crusthouse@gmail.com','crusthouse@gmail.com','$2y$10$PDe.EWnw9jqVRi6XYDITK.VO.xVQfhRz.3s1W6g5Qd7OlvNDv4mvm','0300-1234567','active');
 
 -- ---- SETTINGS ----
 INSERT INTO `settings` (`key_name`,`value`) VALUES

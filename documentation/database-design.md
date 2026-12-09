@@ -344,7 +344,7 @@ All foreign keys have indexes. Additional indexes on:
 
 The database includes:
 - 7 roles with permissions
-- 1 default admin user (password set via setup_admin.php)
+- 1 default admin user (credentials can be restored via the CLI-only setup_admin.php)
 - 8 food categories
 - 19 inventory items (11 frozen + 8 dough ingredients)
 - 18 sample food items
