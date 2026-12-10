@@ -108,15 +108,26 @@ WHERE (c.name = 'Regular Deals' AND f.name IN ('Deal 1', 'Deal 2', 'Deal 3', 'De
 -- The poster lists these pizzas from Medium upward; no Small price is shown.
 INSERT INTO `food_items`
     (`category_id`, `name`, `description`, `price`, `image`, `prep_time`, `is_available`, `is_active`, `is_featured`)
-SELECT c.id, p.name, p.description, 1100, NULL, 20, 0, 1, 0
+SELECT c.id, p.name, p.description, 1100, p.image, 20, 0, 1, 0
 FROM (
-    SELECT 'Crown Crust' AS name, 'Crown Crust pizza. No Small price is listed on the supplied menu.' AS description
-    UNION ALL SELECT 'Calzone', 'Calzone pizza. No Small price is listed on the supplied menu.'
-    UNION ALL SELECT 'Labnani', 'Labnani pizza. No Small price is listed on the supplied menu.'
+    SELECT 'Crown Crust' AS name, 'Crown Crust pizza. No Small price is listed on the supplied menu.' AS description,
+           'crown-crust-pizza.jpg' AS image
+    UNION ALL SELECT 'Calzone', 'Calzone pizza. No Small price is listed on the supplied menu.', 'calzone-pizza.jpg'
+    UNION ALL SELECT 'Labnani', 'Labnani pizza. No Small price is listed on the supplied menu.', 'labnani-pizza.jpg'
 ) p
 JOIN `categories` c ON c.name = 'Pizza'
 LEFT JOIN `food_items` existing ON existing.category_id = c.id AND existing.name = p.name
 WHERE existing.id IS NULL;
+
+UPDATE `food_items` f
+JOIN `categories` c ON c.id = f.category_id AND c.name = 'Pizza'
+SET f.image = CASE f.name
+    WHEN 'Crown Crust' THEN 'crown-crust-pizza.jpg'
+    WHEN 'Calzone' THEN 'calzone-pizza.jpg'
+    WHEN 'Labnani' THEN 'labnani-pizza.jpg'
+END
+WHERE f.name IN ('Crown Crust', 'Calzone', 'Labnani')
+  AND (f.image IS NULL OR f.image = '');
 
 INSERT INTO `food_items`
     (`category_id`, `name`, `description`, `price`, `image`, `prep_time`, `is_available`, `is_active`, `is_featured`)
