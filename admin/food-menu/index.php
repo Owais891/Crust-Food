@@ -17,6 +17,7 @@ sync_food_availability($pdo);
 $search    = trim($_GET['search'] ?? '');
 $catFilter = (int)($_GET['category_id'] ?? 0);
 $avail     = trim($_GET['available']  ?? '');
+$listingStatus = trim($_GET['active'] ?? '');
 $feat      = trim($_GET['featured']   ?? '');
 
 $where  = [];
@@ -31,6 +32,8 @@ if ($catFilter > 0) {
 }
 if ($avail === 'yes') { $where[] = 'f.is_available = 1'; }
 if ($avail === 'no')  { $where[] = 'f.is_available = 0'; }
+if ($listingStatus === 'yes') { $where[] = 'f.is_active = 1'; }
+if ($listingStatus === 'no')  { $where[] = 'f.is_active = 0'; }
 if ($feat  === 'yes') { $where[] = 'f.is_featured = 1'; }
 if ($feat  === 'no')  { $where[] = 'f.is_featured = 0'; }
 $whereSql = $where ? implode(' AND ', $where) : '1=1';
@@ -172,6 +175,14 @@ require __DIR__ . '/../../includes/header.php';
                 </select>
             </div>
             <div class="form-group" style="min-width:150px;">
+                <label class="form-label">Customer menu</label>
+                <select name="active" class="form-select">
+                    <option value="">Any</option>
+                    <option value="yes" <?php echo $listingStatus === 'yes' ? 'selected' : ''; ?>>Listed</option>
+                    <option value="no"  <?php echo $listingStatus === 'no'  ? 'selected' : ''; ?>>Hidden</option>
+                </select>
+            </div>
+            <div class="form-group" style="min-width:150px;">
                 <label class="form-label">Featured</label>
                 <select name="featured" class="form-select">
                     <option value="">Any</option>
@@ -192,7 +203,7 @@ require __DIR__ . '/../../includes/header.php';
     <div class="card-header">
         <div>
             <h5><i class="fa-solid fa-list me-2 text-warning"></i>All Food Items (<?php echo count($items); ?>)</h5>
-            <small class="text-muted">Availability follows recipe ingredient stock. Items without a recipe stay unavailable.</small>
+            <small class="text-muted">Customer listing is managed separately from availability. Availability follows recipe ingredient stock.</small>
         </div>
     </div>
     <div class="card-body">
@@ -213,6 +224,7 @@ require __DIR__ . '/../../includes/header.php';
                             <th>Category</th>
                             <th>Price</th>
                             <th>Prep</th>
+                            <th>Customer menu</th>
                             <th>Available</th>
                             <th>Featured</th>
                             <th class="text-end" style="width:140px;">Actions</th>
@@ -253,6 +265,13 @@ require __DIR__ . '/../../includes/header.php';
                                 </td>
                                 <td class="fw-600"><?php echo money($it['price']); ?></td>
                                 <td><?php echo (int)$it['prep_time']; ?> min</td>
+                                <td>
+                                    <?php if ((int)$it['is_active'] === 1): ?>
+                                        <span class="badge-status badge-success">Listed</span>
+                                    <?php else: ?>
+                                        <span class="badge-status badge-secondary">Hidden</span>
+                                    <?php endif; ?>
+                                </td>
                                 <td>
                                     <?php if (!(int)$it['has_recipe']): ?>
                                         <span class="badge-status badge-warning" title="Add ingredients in Inventory > Recipes to track availability.">No recipe</span>

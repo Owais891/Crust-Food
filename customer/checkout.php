@@ -55,7 +55,7 @@ function checkout_load_cart(PDO $pdo): array
                                JOIN categories c ON c.id = f.category_id
                                LEFT JOIN food_item_sizes s
                                  ON s.id = ? AND s.food_id = f.id AND s.is_available = 1
-                               WHERE f.id = ? AND f.is_available = 1 AND c.status = 'active'");
+                               WHERE f.id = ? AND f.is_active = 1 AND f.is_available = 1 AND c.status = 'active'");
         $stmt->execute([$sizeId ?: null, $foodId]);
         $row = $stmt->fetch();
         if (!$row || ($sizeId > 0 && $row['size_name'] === null)) {

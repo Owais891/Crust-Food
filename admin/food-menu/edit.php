@@ -30,6 +30,7 @@ $form = [
     'description'  => $item['description'] ?? '',
     'price'        => $item['price'],
     'prep_time'    => (int)$item['prep_time'],
+    'is_active'    => (int)$item['is_active'],
     'is_featured'  => (int)$item['is_featured'],
     'image'        => $item['image'] ?? '',
     'sizes'        => implode("\n", array_map(function ($size) {
@@ -45,6 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form['description']  = trim($_POST['description'] ?? '');
     $form['price']        = trim($_POST['price'] ?? '');
     $form['prep_time']    = (int)($_POST['prep_time'] ?? 15);
+    $form['is_active']    = isset($_POST['is_active']) ? 1 : 0;
     $form['is_featured']  = isset($_POST['is_featured'])  ? 1 : 0;
     $form['sizes']        = trim($_POST['sizes'] ?? '');
     $sizeError = null;
@@ -104,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->beginTransaction();
             $stmt = $pdo->prepare('UPDATE food_items
                                    SET category_id = ?, name = ?, description = ?, price = ?, image = ?,
-                                       prep_time = ?, is_featured = ?, updated_at = NOW()
+                                       prep_time = ?, is_active = ?, is_featured = ?, updated_at = NOW()
                                    WHERE id = ?');
             $stmt->execute([
                 $form['category_id'],
@@ -113,15 +115,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 (float)$form['price'],
                 $form['image'] ?: null,
                 $form['prep_time'],
+                $form['is_active'],
                 $form['is_featured'],
                 $id,
             ]);
-<<<<<<< HEAD
             save_food_sizes($pdo, $id, $sizes);
-            $pdo->commit();
-=======
             sync_food_availability($pdo);
->>>>>>> 022df24 (Update Admin Panel Only)
+            $pdo->commit();
             log_activity('Update Food Item', 'food-menu', 'Updated food item: ' . $form['name'] . ' (ID #' . $id . ')');
             set_flash('success', 'Food item updated successfully.');
             redirect(BASE_URL . '/admin/food-menu/');
@@ -243,6 +243,14 @@ require __DIR__ . '/../../includes/header.php';
                     </div>
 
                     <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label d-block">Customer menu</label>
+                            <label class="switch">
+                                <input type="checkbox" name="is_active" value="1" <?php echo $form['is_active'] ? 'checked' : ''; ?>>
+                                <span class="slider"></span>
+                            </label>
+                            <span class="ms-2 fs-7 text-muted">List this product for customers.</span>
+                        </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label d-block">Availability</label>
                             <p class="fs-7 text-muted mb-0">Managed automatically from recipe ingredient stock. Items without a recipe or with zero-stock ingredients are unavailable.</p>

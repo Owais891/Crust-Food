@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['customer_id']   = $newId;
             $_SESSION['customer_name'] = $name;
             log_activity('Customer Register', 'auth', 'New customer registered: ' . $email);
-            set_flash('success', 'Welcome to CRUST FOOD, ' . $name . '! Your account is ready.');
+            set_flash('success', 'Welcome to ' . setting('restaurant_name', 'CRUST HOUSE') . ', ' . $name . '! Your account is ready.');
 
             $redirect = safe_local_redirect_url(
                 $_GET['redirect'] ?? '',
@@ -79,9 +79,9 @@ require __DIR__ . '/header.php';
         <div class="auth-left">
             <div class="brand">
                 <div class="brand-icon"><i class="fa-solid fa-pizza-slice" aria-hidden="true"></i></div>
-                <div class="brand-text">CRUST<span style="color:var(--crust-highlight)">FOOD</span></div>
+                <div class="brand-text"><?php echo e(setting('restaurant_name', 'CRUST HOUSE')); ?></div>
             </div>
-            <h2>Join the<br>CRUST FOOD family</h2>
+            <h2>Join the<br><?php echo e(setting('restaurant_name', 'CRUST HOUSE')); ?> family</h2>
             <p>Create a free account and unlock faster checkout, order tracking, exclusive deals and more - all in one place.</p>
             <ul class="features">
                 <li><i class="fa-solid fa-gift" aria-hidden="true"></i> Exclusive member-only deals</li>

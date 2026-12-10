@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'order
     if ($orderFoodId > 0) {
         $chk = $pdo->prepare("SELECT f.id FROM food_items f
                               JOIN categories c ON c.id = f.category_id AND c.status = 'active'
-                              WHERE f.id = ? AND f.is_available = 1");
+                              WHERE f.id = ? AND f.is_active = 1 AND f.is_available = 1");
         $chk->execute([$orderFoodId]);
         if ($chk->fetch()) {
             $sizeStmt = $pdo->prepare('SELECT id FROM food_item_sizes WHERE food_id = ? AND is_available = 1');
@@ -64,7 +64,7 @@ if ($id <= 0) {
 $stmt = $pdo->prepare("SELECT f.*, c.name AS cat_name
                        FROM food_items f
                        JOIN categories c ON c.id = f.category_id
-                       WHERE f.id = ? AND c.status = 'active'");
+                       WHERE f.id = ? AND f.is_active = 1 AND c.status = 'active'");
 $stmt->execute([$id]);
 $food = $stmt->fetch();
 
@@ -92,7 +92,7 @@ $displayPrice = $foodSizes ? (float)$foodSizes[0]['price'] : (float)$food['price
 $stmt = $pdo->prepare("SELECT f.*, c.name AS cat_name
                        FROM food_items f
                        JOIN categories c ON c.id = f.category_id
-                       WHERE f.category_id = ? AND f.id <> ? AND f.is_available = 1
+                       WHERE f.category_id = ? AND f.id <> ? AND f.is_active = 1 AND f.is_available = 1
                        ORDER BY f.is_featured DESC, f.name LIMIT 4");
 $stmt->execute([$food['category_id'], $id]);
 $related = $stmt->fetchAll();

@@ -116,6 +116,7 @@ CREATE TABLE `food_items` (
   `image` VARCHAR(255) DEFAULT NULL,
   `prep_time` INT NOT NULL DEFAULT 15 COMMENT 'preparation time in minutes',
   `is_available` TINYINT(1) NOT NULL DEFAULT 1,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `is_featured` TINYINT(1) NOT NULL DEFAULT 0,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -661,26 +662,18 @@ INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES
 (6,1),(6,140);
 
 -- ---- DEFAULT ADMIN USER ----
-<<<<<<< HEAD
 -- Username/email: crusthouse@gmail.com
 -- Password is stored as a PHP password_hash() hash.
 INSERT INTO `users` (`id`,`role_id`,`name`,`email`,`username`,`password`,`phone`,`status`) VALUES
 (1,1,'Super Admin','crusthouse@gmail.com','crusthouse@gmail.com','$2y$10$PDe.EWnw9jqVRi6XYDITK.VO.xVQfhRz.3s1W6g5Qd7OlvNDv4mvm','0300-1234567','active');
-=======
--- Username: admin
--- Password: Admin@2024
--- Hashed with PHP password_hash using bcrypt.
-INSERT INTO `users` (`id`,`role_id`,`name`,`email`,`username`,`password`,`phone`,`status`) VALUES
-(1,1,'Super Admin','admin@crustfood.com','admin','$2y$10$KzpXQHF1bCyp5WDLoNn92enoRe1htRk/2O2tB1osYyNfqHgcS.Yae','0300-1234567','active');
->>>>>>> 022df24 (Update Admin Panel Only)
 
 -- ---- SETTINGS ----
 INSERT INTO `settings` (`key_name`,`value`) VALUES
-('restaurant_name','CRUST FOOD'),
-('restaurant_tagline','Premium Fast Food Restaurant'),
-('restaurant_phone','0300-1234567'),
+('restaurant_name','CRUST HOUSE'),
+('restaurant_tagline','Something Special'),
+('restaurant_phone','0313-0538880'),
 ('restaurant_email','info@crustfood.com'),
-('restaurant_address','Main Boulevard, Karachi, Pakistan'),
+('restaurant_address','Main Bazaar Maini, Swabi, Khyber Pakhtunkhwa, Pakistan'),
 ('currency','PKR'),
 ('currency_symbol','Rs'),
 ('tax_percent','0.00'),
@@ -688,7 +681,7 @@ INSERT INTO `settings` (`key_name`,`value`) VALUES
 ('tax_enabled','0'),
 ('opening_time','11:00'),
 ('closing_time','23:59'),
-('footer_text','© 2024 CRUST FOOD. All rights reserved.'),
+('footer_text','CRUST HOUSE. All rights reserved.'),
 ('facebook','https://facebook.com/crustfood'),
 ('instagram','https://instagram.com/crustfood'),
 ('twitter','https://twitter.com/crustfood');

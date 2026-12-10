@@ -24,15 +24,11 @@ if (!$foodId) {
 }
 
 // Verify food exists and is available
-<<<<<<< HEAD
+sync_food_availability();
 $stmt = db()->prepare("SELECT f.id, f.name
                        FROM food_items f
                        JOIN categories c ON c.id = f.category_id AND c.status = 'active'
-                       WHERE f.id = ? AND f.is_available = 1");
-=======
-sync_food_availability();
-$stmt = db()->prepare("SELECT id, name, price FROM food_items WHERE id = ? AND is_available = 1");
->>>>>>> 022df24 (Update Admin Panel Only)
+                       WHERE f.id = ? AND f.is_active = 1 AND f.is_available = 1");
 $stmt->execute([$foodId]);
 $food = $stmt->fetch();
 if (!$food) {

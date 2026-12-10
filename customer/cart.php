@@ -71,7 +71,7 @@ if (!empty($_SESSION['cart'])) {
                                JOIN categories c ON c.id = f.category_id AND c.status = 'active'
                                LEFT JOIN food_item_sizes s
                                  ON s.id = ? AND s.food_id = f.id AND s.is_available = 1
-                               WHERE f.id = ? AND f.is_available = 1");
+                               WHERE f.id = ? AND f.is_active = 1 AND f.is_available = 1");
         $stmt->execute([$sizeId ?: null, $foodId]);
         $row = $stmt->fetch();
         if (!$row || ($sizeId > 0 && $row['size_name'] === null)) {

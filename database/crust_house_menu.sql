@@ -98,6 +98,12 @@ WHERE `name` IN (
   'Deal 1 - Solo','Deal 2 - Duo','Deal 3 - Family'
 );
 
+UPDATE `food_items` f
+JOIN `categories` c ON c.id = f.category_id AND c.name = 'Pasta'
+SET f.name = 'Al Fariido Pasta',
+    f.description = 'Al Fariido Pasta. Select a size.'
+WHERE f.name = 'Al Farido Pasta';
+
 INSERT INTO `food_items` (`category_id`,`name`,`description`,`price`,`image`,`prep_time`,`is_available`,`is_featured`)
 SELECT c.id, m.name, m.description, m.price, m.image, m.prep_time, 1, m.is_featured
 FROM (
@@ -112,7 +118,7 @@ FROM (
   UNION ALL SELECT 'Pizza','Cheese Lava','Cheese Lava pizza. Select a size.',500,'pizza.jpg',20,0
   UNION ALL SELECT 'Pizza','Fajita','Fajita pizza. Select a size.',500,'pizza.jpg',20,0
   UNION ALL SELECT 'Pizza','Extra Topping','Pizza topping add-on. Select a pizza size.',150,'pizza.jpg',0,0
-  UNION ALL SELECT 'Pasta','Al Farido Pasta','Al Farido Pasta. Select a size.',500,'pasta.jpg',18,1
+  UNION ALL SELECT 'Pasta','Al Fariido Pasta','Al Fariido Pasta. Select a size.',500,'pasta.jpg',18,1
   UNION ALL SELECT 'Pasta','Crust House Special Pasta','Crust House Special Pasta. Select a size.',600,'pasta.jpg',18,1
   UNION ALL SELECT 'Shawarma','Shawarma','Shawarma. Select a size.',170,'shawarma.jpg',10,1
   UNION ALL SELECT 'Shawarma','Cheese Shawarma','Cheese Shawarma.',250,'shawarma.jpg',10,0
@@ -163,7 +169,7 @@ JOIN (
   UNION ALL SELECT 'Pizza','Margherita Pizza','menu-margherita-pizza.jpg'
   UNION ALL SELECT 'Pizza','Pepperoni Pizza','menu-pepperoni-pizza.jpg'
   UNION ALL SELECT 'Pizza','BBQ Chicken Pizza','menu-bbq-chicken-pizza.jpg'
-  UNION ALL SELECT 'Pasta','Al Farido Pasta','menu-al-farido-pasta.jpg'
+  UNION ALL SELECT 'Pasta','Al Fariido Pasta','menu-al-farido-pasta.jpg'
   UNION ALL SELECT 'Pasta','Crust House Special Pasta','menu-crust-house-special-pasta.jpg'
   UNION ALL SELECT 'Shawarma','Shawarma','menu-shawarma.jpg'
   UNION ALL SELECT 'Shawarma','Cheese Shawarma','menu-cheese-shawarma.jpg'
@@ -233,8 +239,8 @@ FROM (
   UNION ALL SELECT 'Pizza','Extra Topping','Medium (9")',250,1
   UNION ALL SELECT 'Pizza','Extra Topping','Large (13")',350,2
   UNION ALL SELECT 'Pizza','Extra Topping','XL (16")',500,3
-  UNION ALL SELECT 'Pasta','Al Farido Pasta','Small',500,0
-  UNION ALL SELECT 'Pasta','Al Farido Pasta','Large',700,1
+  UNION ALL SELECT 'Pasta','Al Fariido Pasta','Small',500,0
+  UNION ALL SELECT 'Pasta','Al Fariido Pasta','Large',700,1
   UNION ALL SELECT 'Pasta','Crust House Special Pasta','Small',600,0
   UNION ALL SELECT 'Pasta','Crust House Special Pasta','Large',800,1
   UNION ALL SELECT 'Shawarma','Shawarma','Regular',170,0

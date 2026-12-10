@@ -11,7 +11,7 @@ sync_food_availability();
 // Featured foods
 $featured = db()->query("SELECT f.*, c.name AS cat_name FROM food_items f
                          JOIN categories c ON c.id = f.category_id
-                         WHERE f.is_featured = 1 AND f.is_available = 1
+                         WHERE f.is_active = 1 AND f.is_featured = 1 AND c.status = 'active'
                          ORDER BY f.id LIMIT 8")->fetchAll();
 
 // Best sellers (by order quantity)
@@ -19,18 +19,38 @@ $bestsellers = db()->query("SELECT f.*, c.name AS cat_name, SUM(oi.quantity) AS 
                             FROM food_items f
                             JOIN categories c ON c.id = f.category_id
                             JOIN order_items oi ON oi.food_id = f.id
-                            WHERE f.is_available = 1 AND c.status = 'active'
+                            WHERE f.is_active = 1 AND c.status = 'active'
                             GROUP BY f.id ORDER BY sold DESC LIMIT 4")->fetchAll();
 
 // Categories
 $categories = db()->query("SELECT * FROM categories WHERE status = 'active' ORDER BY sort_order")->fetchAll();
+$menuItemCount = (int)db()->query("SELECT COUNT(*)
+                                  FROM food_items f
+                                  JOIN categories c ON c.id = f.category_id
+                                  WHERE f.is_active = 1 AND c.status = 'active'")->fetchColumn();
 
 // Deals
-$deals = db()->query("SELECT f.* FROM food_items f
-                      JOIN categories c ON c.id = f.category_id
-                      WHERE c.name IN ('Regular Deals','Family Deals','Student Deals')
-                        AND c.status = 'active' AND f.is_available = 1
-                      ORDER BY c.sort_order, f.price LIMIT 3")->fetchAll();
+$dealRows = db()->query("SELECT f.*, c.name AS category_name FROM food_items f
+                         JOIN categories c ON c.id = f.category_id
+                         WHERE c.name IN ('Regular Deals','Family Deals','Student Deals')
+                           AND c.status = 'active' AND f.is_active = 1
+                         ORDER BY c.sort_order, f.id")->fetchAll();
+$dealsByCategory = [];
+foreach ($dealRows as $deal) {
+    if (!isset($dealsByCategory[$deal['category_name']])) {
+        $dealsByCategory[$deal['category_name']] = $deal;
+    }
+}
+$deals = array_values($dealsByCategory);
+
+$restaurantName = setting('restaurant_name', 'CRUST HOUSE');
+$restaurantPhone = setting('restaurant_phone', '0313-0538880');
+$restaurantAddress = setting('restaurant_address', 'Main Bazaar Maini, Swabi, Khyber Pakhtunkhwa, Pakistan');
+$restaurantPhoneHref = preg_replace('/[^0-9+]/', '', (string)$restaurantPhone);
+$restaurantWhatsappUrl = whatsapp_url_from_phone($restaurantPhone);
+$mapQuery = rawurlencode($restaurantName . ', ' . $restaurantAddress);
+$mapsSearchUrl = 'https://www.google.com/maps/search/?api=1&query=' . $mapQuery;
+$directionsUrl = 'https://www.google.com/maps/dir/?api=1&destination=' . $mapQuery;
 
 $homeFoodIds = array_values(array_unique(array_map('intval', array_column(array_merge($featured, $bestsellers), 'id'))));
 $homeSizesByFood = [];
@@ -56,8 +76,8 @@ require __DIR__ . '/header.php';
     <div class="container">
         <div class="row align-items-center" style="position:relative;z-index:2;">
             <div class="col-lg-6 hero-content">
-                <span style="background:var(--crust-primary);color:#fff;padding:6px 16px;border-radius:20px;font-size:13px;font-weight:600;display:inline-block;margin-bottom:16px;">
-                    <i class="fa-solid fa-fire"></i> #1 Fast Food in Town
+                <span style="background:#f5c400;color:#111;padding:6px 16px;border-radius:20px;font-size:13px;font-weight:700;display:inline-block;margin-bottom:16px;">
+                    <i class="fa-solid fa-fire"></i> <?php echo e($restaurantName); ?> · Maini, Swabi
                 </span>
                 <h1 style="font-size:52px;font-weight:900;line-height:1.1;margin-bottom:18px;">
                     Fresh, Crispy &<br>
@@ -83,7 +103,7 @@ require __DIR__ . '/header.php';
                     </a>
                 </div>
                 <div class="d-flex gap-4 mt-4 flex-wrap">
-                    <div><div style="font-size:28px;font-weight:800;color:var(--crust-highlight);">15+</div><small style="color:#ddd;">Menu Items</small></div>
+                    <div><div style="font-size:28px;font-weight:800;color:var(--crust-highlight);"><?php echo $menuItemCount; ?></div><small style="color:#ddd;">Menu Items</small></div>
                     <div><div style="font-size:28px;font-weight:800;color:var(--crust-highlight);">30min</div><small style="color:#ddd;">Avg Delivery</small></div>
                     <div><div style="font-size:28px;font-weight:800;color:var(--crust-highlight);">100%</div><small style="color:#ddd;">Fresh Food</small></div>
                 </div>
@@ -172,7 +192,9 @@ require __DIR__ . '/header.php';
                             <p style="color:#777;font-size:12px;margin-bottom:12px;height:32px;overflow:hidden;"><?php echo e($f['description']); ?></p>
                             <div class="d-flex justify-content-between align-items-center">
                                 <span style="font-weight:800;color:#111;font-size:18px;"><?php echo money($homeSizesByFood[(int)$f['id']][0]['price'] ?? $f['price']); ?></span>
-                                <?php if (!empty($homeSizesByFood[(int)$f['id']])): ?>
+                                <?php if (!(int)$f['is_available']): ?>
+                                    <button type="button" class="btn-outline-crust" disabled aria-label="<?php echo e($f['name']); ?> is currently unavailable">Unavailable</button>
+                                <?php elseif (!empty($homeSizesByFood[(int)$f['id']])): ?>
                                     <a href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo (int)$f['id']; ?>" class="btn-crust" style="padding:7px 14px;font-size:13px;">Choose size</a>
                                 <?php else: ?>
                                     <button type="button" onclick="crustAddToCart(<?php echo (int)$f['id']; ?>,1,this)" class="btn-crust" style="padding:7px 14px;font-size:13px;" aria-label="Add <?php echo e($f['name']); ?> to cart"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add</button>
@@ -213,6 +235,58 @@ require __DIR__ . '/header.php';
     </div>
 </section>
 
+<?php if ($deals): ?>
+<section style="padding:48px 0;background:#111;color:#fff;" aria-labelledby="featured-deals-heading">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-end gap-3 flex-wrap mb-4">
+            <div>
+                <span style="color:#f5c400;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;">Made for sharing</span>
+                <h2 id="featured-deals-heading" class="mb-1" style="font-weight:900;">House <span style="color:#f5c400;">deals</span></h2>
+                <p class="mb-0" style="color:#d1d1d1;">A featured offer from each deal group.</p>
+            </div>
+            <a href="<?php echo BASE_URL; ?>/customer/menu.php#deals" class="btn-outline-crust" style="border-color:#f5c400;color:#f5c400;">Explore all deals</a>
+        </div>
+        <div class="row g-3">
+            <?php foreach ($deals as $deal): ?>
+                <?php
+                $dealOriginalPrice = null;
+                if (preg_match('/Poster original price Rs ([0-9,]+); deal price Rs ([0-9,]+)/', (string)$deal['description'], $priceMatch)) {
+                    $dealOriginalPrice = (float)str_replace(',', '', $priceMatch[1]);
+                }
+                ?>
+                <div class="col-md-4">
+                    <article class="h-100 overflow-hidden" style="background:#fff;color:#161616;border-radius:16px;">
+                        <a href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo (int)$deal['id']; ?>" class="d-block" style="height:190px;background:#eee;">
+                            <?php if (!empty($deal['image'])): ?>
+                                <img src="<?php echo UPLOADS_URL . '/food/' . e($deal['image']); ?>" alt="<?php echo e($deal['name']); ?>" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none'">
+                            <?php else: ?>
+                                <span class="d-flex h-100 align-items-center justify-content-center"><i class="fa-solid fa-utensils" aria-hidden="true" style="font-size:52px;color:#987500;"></i></span>
+                            <?php endif; ?>
+                        </a>
+                        <div class="p-3">
+                            <span class="small fw-bold text-uppercase" style="color:#755b00;"><?php echo e($deal['category_name']); ?></span>
+                            <h3 class="h5 mt-1 mb-2 fw-bold"><?php echo e($deal['name']); ?></h3>
+                            <p class="small text-muted"><?php echo e($deal['description']); ?></p>
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <div>
+                                    <?php if ($dealOriginalPrice !== null): ?><del class="d-block small text-muted"><?php echo money($dealOriginalPrice); ?></del><?php endif; ?>
+                                    <strong class="fs-5"><?php echo money($deal['price']); ?></strong>
+                                </div>
+                                <?php if ((int)$deal['is_available']): ?>
+                                    <a class="btn-crust" href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo (int)$deal['id']; ?>">View deal</a>
+                                <?php else: ?>
+                                    <span class="badge text-bg-secondary">Unavailable</span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
+
 <!-- Best Sellers -->
 <?php if ($bestsellers): ?>
 <section style="padding:50px 0;background:var(--crust-light-gray);">
@@ -239,7 +313,9 @@ require __DIR__ . '/header.php';
                             <h5 style="font-weight:700;margin:0 0 6px;font-size:16px;"><?php echo e($f['name']); ?></h5>
                             <div class="d-flex justify-content-between align-items-center">
                                 <span style="font-weight:800;color:#111;font-size:18px;"><?php echo money($homeSizesByFood[(int)$f['id']][0]['price'] ?? $f['price']); ?></span>
-                                <?php if (!empty($homeSizesByFood[(int)$f['id']])): ?>
+                                <?php if (!(int)$f['is_available']): ?>
+                                    <button type="button" class="btn-outline-crust" disabled aria-label="<?php echo e($f['name']); ?> is currently unavailable">Unavailable</button>
+                                <?php elseif (!empty($homeSizesByFood[(int)$f['id']])): ?>
                                     <a href="<?php echo BASE_URL; ?>/customer/food-details.php?id=<?php echo (int)$f['id']; ?>" class="btn-crust" style="padding:7px 14px;font-size:13px;" aria-label="Choose a size for <?php echo e($f['name']); ?>">Choose size</a>
                                 <?php else: ?>
                                     <button type="button" onclick="crustAddToCart(<?php echo (int)$f['id']; ?>,1,this)" class="btn-crust" style="padding:7px 14px;font-size:13px;" aria-label="Add <?php echo e($f['name']); ?> to cart"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
@@ -282,6 +358,32 @@ require __DIR__ . '/header.php';
                 </div>
             </div>
             <?php endforeach; ?>
+        </div>
+    </div>
+</section>
+
+<section style="padding:48px 0;background:#fbf8f2;" aria-labelledby="home-location-heading">
+    <div class="container">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-7">
+                <span style="color:#755b00;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;">Visit CRUST HOUSE</span>
+                <h2 id="home-location-heading" class="fw-bold mt-2"><?php echo e($restaurantAddress); ?></h2>
+                <p class="text-muted mb-3">Call us, message us on WhatsApp, or open a Google Maps search for the address.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn-crust" href="tel:<?php echo e($restaurantPhoneHref); ?>"><i class="fa-solid fa-phone" aria-hidden="true"></i> <?php echo e($restaurantPhone); ?></a>
+                    <?php if ($restaurantWhatsappUrl): ?>
+                        <a class="btn-outline-crust" href="<?php echo e($restaurantWhatsappUrl); ?>" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp</a>
+                    <?php endif; ?>
+                    <a class="btn-outline-crust" href="<?php echo e($mapsSearchUrl); ?>" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> Search Maps</a>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="p-4 text-center" style="background:#171717;border:1px solid #e5c400;border-radius:18px;color:#fff;">
+                    <i class="fa-solid fa-location-dot" aria-hidden="true" style="font-size:44px;color:#f5c400;"></i>
+                    <p class="mt-3 mb-3" style="color:#ddd;">The exact map pin could not be verified. Use the address search rather than an unconfirmed pin.</p>
+                    <a class="btn-crust" href="<?php echo e($directionsUrl); ?>" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i> Get Directions</a>
+                </div>
+            </div>
         </div>
     </div>
 </section>

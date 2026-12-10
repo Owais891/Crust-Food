@@ -1,7 +1,7 @@
 <?php
 /**
  * CRUST FOOD - Contact page.
- * Restaurant info, map placeholder, opening hours, simple contact form.
+ * Restaurant info, a safe map-search fallback, and the contact form.
  * Form submission is logged to activity_logs (no DB row needed).
  */
 require_once __DIR__ . '/../config/app.php';
@@ -46,12 +46,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 /* ---- Restaurant info from settings ---- */
-$restaurantName    = setting('restaurant_name', 'CRUST FOOD');
-$restaurantPhone   = setting('restaurant_phone', '0300-1234567');
+$restaurantName    = setting('restaurant_name', 'CRUST HOUSE');
+$restaurantPhone   = setting('restaurant_phone', '0313-0538880');
 $restaurantEmail   = setting('restaurant_email', 'info@crustfood.com');
-$restaurantAddress = setting('restaurant_address', 'Main Boulevard, Karachi, Pakistan');
-$openingTime       = setting('opening_time', '11:00');
-$closingTime       = setting('closing_time', '23:59');
+$restaurantAddress = setting('restaurant_address', 'Main Bazaar Maini, Swabi, Khyber Pakhtunkhwa, Pakistan');
+$restaurantPhoneHref = preg_replace('/[^0-9+]/', '', (string)$restaurantPhone);
+$restaurantWhatsappUrl = whatsapp_url_from_phone($restaurantPhone);
+$mapQuery = rawurlencode($restaurantName . ', ' . $restaurantAddress);
+$mapsSearchUrl = 'https://www.google.com/maps/search/?api=1&query=' . $mapQuery;
+$directionsUrl = 'https://www.google.com/maps/dir/?api=1&destination=' . $mapQuery;
 
 $page_title = 'Contact';
 $active_page = 'contact';
@@ -80,6 +83,9 @@ require __DIR__ . '/header.php';
                         </div>
                         <h5 style="font-weight:700;">Visit Us</h5>
                         <p style="color:#777;font-size:13px;"><?php echo e($restaurantAddress); ?></p>
+                        <a class="btn-outline-crust" href="<?php echo e($mapsSearchUrl); ?>" target="_blank" rel="noopener noreferrer">
+                            Search in Google Maps
+                        </a>
                     </div>
                 </div>
             </div>
@@ -91,7 +97,7 @@ require __DIR__ . '/header.php';
                         </div>
                         <h5 style="font-weight:700;">Call Us</h5>
                         <p style="color:#777;font-size:13px;">
-                            <a href="tel:<?php echo e($restaurantPhone); ?>" style="color:#777;text-decoration:none;"><?php echo e($restaurantPhone); ?></a><br>
+                            <a href="tel:<?php echo e($restaurantPhoneHref); ?>" style="color:#777;text-decoration:none;"><?php echo e($restaurantPhone); ?></a><br>
                             <a href="mailto:<?php echo e($restaurantEmail); ?>" style="color:#777;text-decoration:none;"><?php echo e($restaurantEmail); ?></a>
                         </p>
                     </div>
@@ -101,13 +107,15 @@ require __DIR__ . '/header.php';
                 <div class="crust-card" style="height:100%;">
                     <div class="card-body text-center" style="padding:30px 20px;">
                         <div style="width:64px;height:64px;background:var(--crust-light-gray);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">
-                            <i class="fa-solid fa-clock" style="font-size:24px;color:var(--crust-yellow-dark);"></i>
+                            <i class="fa-brands fa-whatsapp" style="font-size:28px;color:var(--crust-yellow-dark);"></i>
                         </div>
-                        <h5 style="font-weight:700;">Opening Hours</h5>
-                        <p style="color:#777;font-size:13px;">
-                            Monday - Sunday<br>
-                            <strong style="color:#111;"><?php echo e($openingTime); ?> - <?php echo e($closingTime); ?></strong>
-                        </p>
+                        <h5 style="font-weight:700;">WhatsApp</h5>
+                        <p style="color:#777;font-size:13px;">Message CRUST HOUSE for help with your order.</p>
+                        <?php if ($restaurantWhatsappUrl): ?>
+                            <a class="btn-crust" href="<?php echo e($restaurantWhatsappUrl); ?>" target="_blank" rel="noopener noreferrer">
+                                Chat on WhatsApp
+                            </a>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -126,15 +134,21 @@ require __DIR__ . '/header.php';
                         <h5><i class="fa-solid fa-map me-2" style="color:var(--crust-yellow-dark);"></i>Find Us</h5>
                     </div>
                     <div class="card-body p-0">
-                        <div style="background:linear-gradient(135deg,#1a1a1a 0%,#292929 100%);height:380px;display:flex;align-items:center;justify-content:center;color:#fff;position:relative;overflow:hidden;">
+                        <div style="background:linear-gradient(135deg,#111 0%,#292929 100%);min-height:320px;display:flex;align-items:center;justify-content:center;color:#fff;position:relative;overflow:hidden;padding:28px;">
                             <div style="position:absolute;inset:0;opacity:.15;background-image:linear-gradient(rgba(245,196,0,.5) 1px,transparent 1px),linear-gradient(90deg,rgba(245,196,0,.5) 1px,transparent 1px);background-size:40px 40px;"></div>
                             <div class="text-center" style="position:relative;z-index:2;">
                                 <i class="fa-solid fa-map-location-dot" style="font-size:80px;color:var(--crust-yellow);"></i>
                                 <h5 style="color:#fff;margin-top:14px;font-weight:700;"><?php echo e($restaurantName); ?></h5>
                                 <p style="color:#c5c5c5;font-size:14px;max-width:300px;margin:0 auto;"><?php echo e($restaurantAddress); ?></p>
-                                <a href="https://www.google.com/maps?q=<?php echo urlencode($restaurantAddress); ?>" target="_blank" class="btn-crust mt-3" style="padding:8px 20px;font-size:13px;">
-                                    <i class="fa-solid fa-diamond-turn-right"></i> Open in Google Maps
-                                </a>
+                                <p class="mt-3 mb-2" style="color:#f5c400;font-size:13px;">Exact map pin could not be verified; this opens a Google Maps search.</p>
+                                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                                    <a href="<?php echo e($mapsSearchUrl); ?>" target="_blank" rel="noopener noreferrer" class="btn-crust" style="padding:8px 16px;font-size:13px;">
+                                        <i class="fa-solid fa-magnifying-glass-location" aria-hidden="true"></i> Search Maps
+                                    </a>
+                                    <a href="<?php echo e($directionsUrl); ?>" target="_blank" rel="noopener noreferrer" class="btn-outline-crust" style="padding:8px 16px;font-size:13px;border-color:#f5c400;color:#f5c400;">
+                                        <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i> Get Directions
+                                    </a>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -201,7 +215,6 @@ require __DIR__ . '/header.php';
         <div class="row g-3">
             <?php
             $faqs = [
-                ['q'=>'What are your delivery hours?', 'a'=>'We deliver from '.$openingTime.' to '.$closingTime.' every day.'],
                 ['q'=>'What is the minimum order for delivery?', 'a'=>'There is no minimum order, but a flat delivery charge of '.money(setting('delivery_charge',150)).' applies.'],
                 ['q'=>'How long does delivery take?', 'a'=>'Most deliveries arrive within 30-45 minutes depending on your location and order size.'],
                 ['q'=>'Can I track my order?', 'a'=>'Yes! Use our Track Order page with your order number to see live status updates.'],

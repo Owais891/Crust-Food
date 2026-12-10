@@ -9,6 +9,7 @@ require_once __DIR__ . '/../includes/functions.php';
 
 $page_title = $page_title ?? 'Home';
 $body_class = $body_class ?? '';
+$siteName = setting('restaurant_name', 'CRUST HOUSE');
 $cartCount = 0;
 if (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
     foreach ($_SESSION['cart'] as $qty) $cartCount += (int)$qty;
@@ -19,7 +20,7 @@ if (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo e($page_title); ?> - CRUST FOOD</title>
+    <title><?php echo e($page_title); ?> - <?php echo e($siteName); ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -35,7 +36,7 @@ if (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
     <div class="container">
         <a href="<?php echo BASE_URL; ?>/customer/index.php" class="site-logo">
             <span class="logo-icon"><i class="fa-solid fa-pizza-slice"></i></span>
-            <span>CRUST<span style="color:var(--crust-highlight)">FOOD</span></span>
+            <span><?php echo e($siteName); ?></span>
         </a>
         <button type="button" class="mobile-menu-toggle" data-nav-toggle aria-controls="navLinks" aria-expanded="false" aria-label="Open navigation menu">
             <i class="fa-solid fa-bars" aria-hidden="true"></i>

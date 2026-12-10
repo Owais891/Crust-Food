@@ -8,12 +8,9 @@ require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/inventory_functions.php';
 
 $pdo = db();
-<<<<<<< HEAD
-=======
 sync_food_availability($pdo);
 
 /* ---- Filters from URL ---- */
->>>>>>> 022df24 (Update Admin Panel Only)
 $catId = isset($_GET['cat']) ? (int)$_GET['cat'] : 0;
 $search = trim($_GET['q'] ?? '');
 $categories = $pdo->query("SELECT id, name FROM categories WHERE status = 'active' ORDER BY sort_order, name")->fetchAll();
@@ -21,7 +18,7 @@ $categories = $pdo->query("SELECT id, name FROM categories WHERE status = 'activ
 $sql = "SELECT f.*, c.name AS cat_name
         FROM food_items f
         JOIN categories c ON c.id = f.category_id
-        WHERE f.is_available = 1 AND c.status = 'active'";
+        WHERE f.is_active = 1 AND c.status = 'active'";
 $params = [];
 if ($catId > 0) {
     $sql .= ' AND f.category_id = ?';
@@ -168,11 +165,17 @@ require __DIR__ . '/header.php';
                                         <?php if ($originalPrice !== null): ?><del class="menu-original-price"><?php echo e(money($originalPrice)); ?></del><?php endif; ?>
                                         <strong id="menu-price-<?php echo $foodId; ?>" aria-live="polite" aria-atomic="true"><?php echo money($shownPrice); ?></strong>
                                     </div>
+                                    <?php if ((int)$food['is_available'] === 1): ?>
                                     <button type="button" class="btn-crust menu-add-button"
                                             onclick="crustAddToCart(<?php echo $foodId; ?>,1,this<?php echo $foodSizes ? ',document.getElementById(\'menu-size-' . $foodId . '\').value' : ''; ?>)"
                                             aria-label="Add <?php echo e($food['name']); ?> to cart">
                                         <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Add deal</span>
                                     </button>
+                                    <?php else: ?>
+                                    <button type="button" class="btn-crust menu-add-button is-unavailable" disabled aria-label="<?php echo e($food['name']); ?> is currently unavailable">
+                                        <i class="fa-solid fa-ban" aria-hidden="true"></i><span>Unavailable</span>
+                                    </button>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </article>
@@ -249,11 +252,17 @@ require __DIR__ . '/header.php';
                                         <div class="menu-card-prices">
                                             <strong id="menu-price-<?php echo $foodId; ?>" aria-live="polite" aria-atomic="true"><?php echo money($shownPrice); ?></strong>
                                         </div>
+                                        <?php if ((int)$food['is_available'] === 1): ?>
                                         <button type="button" class="btn-crust menu-add-button"
                                                 onclick="crustAddToCart(<?php echo $foodId; ?>,1,this<?php echo $foodSizes ? ',document.getElementById(\'menu-size-' . $foodId . '\').value' : ''; ?>)"
                                                 aria-label="Add <?php echo e($food['name']); ?> to cart">
                                             <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Add</span>
                                         </button>
+                                        <?php else: ?>
+                                        <button type="button" class="btn-crust menu-add-button is-unavailable" disabled aria-label="<?php echo e($food['name']); ?> is currently unavailable">
+                                            <i class="fa-solid fa-ban" aria-hidden="true"></i><span>Unavailable</span>
+                                        </button>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
                             </article>

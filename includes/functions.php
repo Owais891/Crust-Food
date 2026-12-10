@@ -145,6 +145,24 @@ function set_setting($key, $value)
     $stmt->execute([$key, $value]);
 }
 
+/** Build a WhatsApp URL from a Pakistan mobile number in local or international format. */
+function whatsapp_url_from_phone($phone)
+{
+    $digits = preg_replace('/\D+/', '', (string)$phone);
+    if (substr($digits, 0, 2) === '00') {
+        $digits = substr($digits, 2);
+    }
+    if (substr($digits, 0, 1) === '0') {
+        $digits = '92' . substr($digits, 1);
+    } elseif (substr($digits, 0, 2) !== '92') {
+        $digits = '92' . $digits;
+    }
+
+    return preg_match('/^92[0-9]{10}$/D', $digits)
+        ? 'https://wa.me/' . $digits
+        : null;
+}
+
 /** Currency formatter. */
 function money($amount)
 {

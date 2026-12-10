@@ -74,7 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Validate every food id is real
     $idList = implode(',', array_fill(0, count($cart), '?'));
-    $checkStmt = $pdo->prepare("SELECT id, name, price FROM food_items WHERE id IN ($idList) AND is_available = 1");
+    $checkStmt = $pdo->prepare("SELECT id, name, price FROM food_items WHERE id IN ($idList) AND is_active = 1 AND is_available = 1");
     $checkStmt->execute(array_column($cart, 'food_id'));
     $foodMap = [];
     foreach ($checkStmt->fetchAll() as $f) {
@@ -184,7 +184,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
  |  Page data: categories + food items + tables
  +----------------------------------------------------------------*/
 $categories = $pdo->query("SELECT * FROM categories WHERE status = 'active' ORDER BY sort_order, name")->fetchAll();
-$foods      = $pdo->query("SELECT id, category_id, name, description, price, image, is_available FROM food_items ORDER BY name")->fetchAll();
+$foods      = $pdo->query("SELECT id, category_id, name, description, price, image, is_available FROM food_items WHERE is_active = 1 ORDER BY name")->fetchAll();
 $tables     = $pdo->query("SELECT * FROM tables WHERE status = 'available' ORDER BY table_number")->fetchAll();
 
 $deliveryCharge = (float)setting('delivery_charge', 0);

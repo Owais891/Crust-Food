@@ -54,13 +54,25 @@ mysql -u root < crust-food/database/database.sql
 After importing the base schema, run `database/crust_house_menu.sql` against
 `crust_food_db` (phpMyAdmin → select the database → Import, or
 `mysql -u root crust_food_db < database/crust_house_menu.sql`). This adds the
-poster menu and size-price options without deleting existing orders. Existing
-starter/demo menu items that are not on the poster are retained but marked
-unavailable. The import is safe to repeat and will not add duplicate menu items.
+poster menu and size-price options without deleting existing orders.
 
-The poster's prices for Crown Crust, Calzone, Labnani and Spicy Chicken Wings
-were not legible enough to enter safely; those items are omitted until the
-restaurant verifies their prices.
+Then run `database/crust_house_menu_refresh.sql` once against the same database.
+It adds a separate customer-listing switch, corrects the prices and deal details
+that are readable in the poster, adds the three pizzas with only their listed
+Medium/Large/XL sizes, adds Spicy Chicken Wings, and updates the restaurant
+name, tagline, phone, address, and footer branding. Existing sample menu rows
+are retained and hidden from customers; order history is not deleted. Back up
+the database before running either menu script on an existing installation.
+
+Ordering availability remains controlled by the existing inventory system.
+Add recipes and stock in the admin inventory pages before selling products;
+listed products without sufficient stock remain visible but have disabled
+ordering controls.
+
+The poster does not show Small prices for Crown Crust, Calzone, or Labnani.
+Those items have no Small option rather than an invented price. Their dedicated
+product photos are not available yet, so the menu uses its built-in image
+fallback until an admin uploads photos.
 
 For an existing installation, back up the database and run
 `database/order_tax_and_delivery_status.sql` once in phpMyAdmin. Do not
@@ -80,7 +92,6 @@ define('DB_PASS', '');    // <-- change this if you set a MySQL password
 
 > Default XAMPP has no MySQL password (empty string), so no change is usually needed.
 
-<<<<<<< HEAD
 ### 7. Admin Login
 
 The database seeds the Super Admin account. If an existing installation needs
@@ -88,21 +99,6 @@ the seeded credentials restored, run `php auth/setup_admin.php` from the project
 directory. This reset utility is available only from the command line.
 
 ### 8. Access the System
-=======
-### 6. Verify the Admin Password
-
-The database seeds an admin account with these credentials:
-
-- **Username**: `admin`
-- **Password**: `Admin@2024`
-
-If you imported an older copy of the database and these credentials do not work,
-open `http://localhost/crust-food/auth/setup_admin.php` locally and use its
-password setup form once. Remove `auth/setup_admin.php` from the web server
-afterward.
-
-### 7. Access the System
->>>>>>> 022df24 (Update Admin Panel Only)
 
 | URL | Purpose |
 |-----|---------|
@@ -137,7 +133,7 @@ All settings are editable via Admin Panel → Settings, or directly in the `sett
 
 | Setting Key | Default | Description |
 |-------------|---------|-------------|
-| restaurant_name | CRUST FOOD | Restaurant name |
+| restaurant_name | CRUST HOUSE | Restaurant name |
 | currency | PKR | Currency code |
 | currency_symbol | Rs | Display symbol |
 | delivery_charge | 150.00 | Delivery fee |

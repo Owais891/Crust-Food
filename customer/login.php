@@ -60,9 +60,9 @@ require __DIR__ . '/header.php'; // for nav consistency (no flash display here i
         <div class="auth-left">
             <div class="brand">
                 <div class="brand-icon"><i class="fa-solid fa-pizza-slice" aria-hidden="true"></i></div>
-                <div class="brand-text">CRUST<span style="color:var(--crust-highlight)">FOOD</span></div>
+                <div class="brand-text"><?php echo e(setting('restaurant_name', 'CRUST HOUSE')); ?></div>
             </div>
-            <h2>Welcome back to the<br>CRUST FOOD family!</h2>
+            <h2>Welcome back to the<br><?php echo e(setting('restaurant_name', 'CRUST HOUSE')); ?> family!</h2>
             <p>Sign in to track your orders, save your favorite food, and enjoy a faster checkout experience every time you order.</p>
             <ul class="features">
                 <li><i class="fa-solid fa-check-circle" aria-hidden="true"></i> Faster checkout with saved details</li>
@@ -104,7 +104,7 @@ require __DIR__ . '/header.php'; // for nav consistency (no flash display here i
             </form>
 
             <div class="text-center mt-4" style="font-size:13px;">
-                New to CRUST FOOD?
+                New to <?php echo e(setting('restaurant_name', 'CRUST HOUSE')); ?>?
                 <a href="<?php echo BASE_URL; ?>/customer/register.php<?php echo isset($_GET['redirect']) ? '?redirect='.urlencode($_GET['redirect']) : ''; ?>" style="color:var(--crust-yellow-dark);font-weight:600;">Create an account</a>
             </div>
             <div class="text-center mt-2" style="font-size:12px;">

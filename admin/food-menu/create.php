@@ -25,6 +25,7 @@ $form = [
     'price'        => '',
     'prep_time'    => 15,
     'is_available' => 0,
+    'is_active'    => 1,
     'is_featured'  => 0,
     'image'        => '',
     'sizes'        => '',
@@ -38,6 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form['description']  = trim($_POST['description'] ?? '');
     $form['price']        = trim($_POST['price'] ?? '');
     $form['prep_time']    = (int)($_POST['prep_time'] ?? 15);
+    $form['is_active']    = isset($_POST['is_active']) ? 1 : 0;
     $form['is_featured']  = isset($_POST['is_featured'])  ? 1 : 0;
     $form['sizes']        = trim($_POST['sizes'] ?? '');
     $sizeError = null;
@@ -85,8 +87,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $pdo->beginTransaction();
             $stmt = $pdo->prepare('INSERT INTO food_items
-                                   (category_id, name, description, price, image, prep_time, is_available, is_featured, created_at, updated_at)
-                                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())');
+                                   (category_id, name, description, price, image, prep_time, is_available, is_active, is_featured, created_at, updated_at)
+                                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())');
             $stmt->execute([
                 $form['category_id'],
                 $form['name'],
@@ -95,15 +97,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $form['image'] ?: null,
                 $form['prep_time'],
                 $form['is_available'],
+                $form['is_active'],
                 $form['is_featured'],
             ]);
             $newId = (int)$pdo->lastInsertId();
-<<<<<<< HEAD
             save_food_sizes($pdo, $newId, $sizes);
-            $pdo->commit();
-=======
             sync_food_availability($pdo);
->>>>>>> 022df24 (Update Admin Panel Only)
+            $pdo->commit();
             log_activity('Create Food Item', 'food-menu', 'Created food item: ' . $form['name'] . ' (ID #' . $newId . ')');
             set_flash('success', 'Food item "' . $form['name'] . '" added successfully.');
             redirect(BASE_URL . '/admin/food-menu/');
@@ -213,6 +213,14 @@ require __DIR__ . '/../../includes/header.php';
 
                     <div class="row">
                         <div class="col-md-6 mb-3">
+                            <label class="form-label d-block">Customer menu</label>
+                            <label class="switch">
+                                <input type="checkbox" name="is_active" value="1" <?php echo $form['is_active'] ? 'checked' : ''; ?>>
+                                <span class="slider"></span>
+                            </label>
+                            <span class="ms-2 fs-7 text-muted">List this product for customers.</span>
+                        </div>
+                        <div class="col-md-6 mb-3">
                             <label class="form-label d-block">Availability</label>
                             <p class="fs-7 text-muted mb-0">Managed automatically from recipe ingredient stock. Add a recipe in Inventory to make this item available.</p>
                         </div>
@@ -240,7 +248,8 @@ require __DIR__ . '/../../includes/header.php';
             <div class="card-header"><h5><i class="fa-solid fa-circle-info me-2 text-warning"></i>Tips</h5></div>
             <div class="card-body fs-7">
                 <p><i class="fa-solid fa-check text-success me-2"></i>Use a clear, square image (recommended 600×600).</p>
-                <p><i class="fa-solid fa-check text-success me-2"></i>Set <b>Available</b> off to hide out-of-stock items.</p>
+                <p><i class="fa-solid fa-check text-success me-2"></i>Use <b>Customer menu</b> to list or hide a product.</p>
+                <p><i class="fa-solid fa-check text-success me-2"></i>Availability follows recipe ingredient stock.</p>
                 <p><i class="fa-solid fa-check text-success me-2"></i>Mark popular dishes as <b>Featured</b> to highlight them.</p>
                 <p class="mb-0"><i class="fa-solid fa-check text-success me-2"></i>Prep time helps customers and kitchen staff.</p>
             </div>

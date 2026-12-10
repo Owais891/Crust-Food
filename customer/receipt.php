@@ -71,7 +71,7 @@ require __DIR__ . '/header.php';
         <div class="receipt-brand">
             <div class="receipt-mark" aria-hidden="true"><i class="fa-solid fa-pizza-slice"></i></div>
             <div>
-                <h1>CRUST FOOD</h1>
+                <h1><?php echo e(setting('restaurant_name', 'CRUST HOUSE')); ?></h1>
                 <p>Food Delivery System</p>
             </div>
         </div>
@@ -109,7 +109,7 @@ require __DIR__ . '/header.php';
             <div class="grand-total"><span>Grand Total</span><span><?php echo e(money($order['total'])); ?></span></div>
         </div>
 
-        <p class="receipt-thanks">Thank you for ordering from CRUST FOOD. We appreciate your business!</p>
+        <p class="receipt-thanks">Thank you for ordering from <?php echo e(setting('restaurant_name', 'CRUST HOUSE')); ?>. We appreciate your business!</p>
     </article>
 
     <div class="d-flex flex-wrap justify-content-center gap-2 mt-3 no-print">
