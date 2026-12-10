@@ -190,7 +190,10 @@ require __DIR__ . '/../../includes/header.php';
 <!-- Food items table -->
 <div class="crust-card">
     <div class="card-header">
-        <h5><i class="fa-solid fa-list me-2 text-warning"></i>All Food Items (<?php echo count($items); ?>)</h5>
+        <div>
+            <h5><i class="fa-solid fa-list me-2 text-warning"></i>All Food Items (<?php echo count($items); ?>)</h5>
+            <small class="text-muted">Availability follows recipe ingredient stock. Items without a recipe stay unavailable.</small>
+        </div>
     </div>
     <div class="card-body">
         <?php if (!$items): ?>
@@ -252,7 +255,7 @@ require __DIR__ . '/../../includes/header.php';
                                 <td><?php echo (int)$it['prep_time']; ?> min</td>
                                 <td>
                                     <?php if (!(int)$it['has_recipe']): ?>
-                                        <span class="badge-status badge-warning">No recipe</span>
+                                        <span class="badge-status badge-warning" title="Add ingredients in Inventory > Recipes to track availability.">No recipe</span>
                                     <?php elseif ((int)$it['is_available'] === 1): ?>
                                         <span class="badge-status badge-success">Available</span>
                                     <?php else: ?>
