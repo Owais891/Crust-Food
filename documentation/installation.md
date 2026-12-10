@@ -64,10 +64,14 @@ name, tagline, phone, address, and footer branding. Existing sample menu rows
 are retained and hidden from customers; order history is not deleted. Back up
 the database before running either menu script on an existing installation.
 
-Ordering availability remains controlled by the existing inventory system.
-Add recipes and stock in the admin inventory pages before selling products;
-listed products without sufficient stock remain visible but have disabled
-ordering controls.
+For an existing installation, run `database/menu_availability_fix.sql` after
+deploying the updated code to refresh availability values for listed products.
+This does not change product prices, sizes, images, orders, or customer data.
+
+Recipe-backed products remain controlled by the existing inventory system and
+are unavailable when an ingredient has no stock. Products without recipes are
+orderable but inventory is not deducted for them; configure recipes and stock
+in the admin inventory pages to enable stock tracking.
 
 The poster does not show Small prices for Crown Crust, Calzone, or Labnani.
 Those items have no Small option rather than an invented price. Their dedicated

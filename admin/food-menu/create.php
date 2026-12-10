@@ -222,7 +222,7 @@ require __DIR__ . '/../../includes/header.php';
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label d-block">Availability</label>
-                            <p class="fs-7 text-muted mb-0">Managed automatically from recipe ingredient stock. Add a recipe in Inventory to make this item available.</p>
+                            <p class="fs-7 text-muted mb-0">Products without recipes are orderable but not stock-tracked. Products with recipes follow ingredient stock.</p>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label d-block">Featured</label>

@@ -169,7 +169,7 @@ require __DIR__ . '/header.php';
                                     <button type="button" class="btn-crust menu-add-button"
                                             onclick="crustAddToCart(<?php echo $foodId; ?>,1,this<?php echo $foodSizes ? ',document.getElementById(\'menu-size-' . $foodId . '\').value' : ''; ?>)"
                                             aria-label="Add <?php echo e($food['name']); ?> to cart">
-                                        <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Add deal</span>
+                                        <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Add</span>
                                     </button>
                                     <?php else: ?>
                                     <button type="button" class="btn-crust menu-add-button is-unavailable" disabled aria-label="<?php echo e($food['name']); ?> is currently unavailable">

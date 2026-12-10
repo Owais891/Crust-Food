@@ -2,8 +2,8 @@
 /**
  * CRUST FOOD - Inventory deduction helper.
  *
- * Used by orders/update_status.php and the kitchen module to atomically
- * deduct stock for all recipe ingredients of an order when it is completed.
+ * Recipe-backed foods follow ingredient stock. Foods without recipes remain
+ * orderable but are not inventory-tracked until a recipe is configured.
  *
  * Returns ['success'=>true] on success,
  * or ['success'=>false,'message'=>string] on failure (transaction rolled back).
@@ -14,13 +14,13 @@ function sync_food_availability($pdo = null)
     $pdo->exec(
         "UPDATE food_items f
          SET f.is_available = CASE
-             WHEN EXISTS (
+             WHEN NOT EXISTS (
                  SELECT 1
                  FROM recipes r
                  JOIN recipe_ingredients ri ON ri.recipe_id = r.id
                  WHERE r.food_id = f.id
              )
-             AND NOT EXISTS (
+              OR NOT EXISTS (
                  SELECT 1
                  FROM recipes r
                  JOIN recipe_ingredients ri ON ri.recipe_id = r.id

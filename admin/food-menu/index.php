@@ -203,7 +203,7 @@ require __DIR__ . '/../../includes/header.php';
     <div class="card-header">
         <div>
             <h5><i class="fa-solid fa-list me-2 text-warning"></i>All Food Items (<?php echo count($items); ?>)</h5>
-            <small class="text-muted">Customer listing is managed separately from availability. Availability follows recipe ingredient stock.</small>
+            <small class="text-muted">Products without recipes are orderable but not stock-tracked; recipe-backed products follow ingredient stock.</small>
         </div>
     </div>
     <div class="card-body">
@@ -274,7 +274,7 @@ require __DIR__ . '/../../includes/header.php';
                                 </td>
                                 <td>
                                     <?php if (!(int)$it['has_recipe']): ?>
-                                        <span class="badge-status badge-warning" title="Add ingredients in Inventory > Recipes to track availability.">No recipe</span>
+                                        <span class="badge-status badge-warning" title="Orderable, but stock is not tracked until a recipe is configured.">Available · untracked</span>
                                     <?php elseif ((int)$it['is_available'] === 1): ?>
                                         <span class="badge-status badge-success">Available</span>
                                     <?php else: ?>
