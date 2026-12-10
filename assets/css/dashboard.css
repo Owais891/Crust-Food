@@ -3,14 +3,23 @@
    ===================================================================== */
 
 /* ---------- Admin shell ---------- */
-.admin-body { background: var(--crust-light-gray); }
+.admin-body {
+    --crust-primary: #f5c400;
+    --crust-primary-dark: #d9aa00;
+    --crust-accent: #f5c400;
+    --crust-accent-dark: #b8860b;
+    --crust-highlight: #f5c400;
+    --crust-yellow: #f5c400;
+    --crust-yellow-dark: #d9aa00;
+    background: var(--crust-light-gray);
+}
 .admin-wrapper { display: flex; min-height: 100vh; }
 
 /* ---------- Sidebar ---------- */
 .crust-sidebar {
     width: 260px;
-    background: var(--crust-primary-dark);
-    color: #f0e7e8;
+    background: #242326;
+    color: #b5b5b5;
     display: flex;
     flex-direction: column;
     position: fixed;
@@ -20,7 +29,7 @@
 }
 .sidebar-brand {
     padding: 20px 22px;
-    border-bottom: 1px solid rgba(255,255,255,.14);
+    border-bottom: 1px solid #2a2a2a;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -28,8 +37,8 @@
 .sidebar-brand a { display: flex; align-items: center; gap: 10px; color: #fff; font-size: 22px; font-weight: 800; }
 .brand-icon {
     width: 38px; height: 38px;
-    background: var(--crust-primary);
-    color: #fff;
+    background: var(--crust-yellow);
+    color: var(--crust-black);
     border-radius: 10px;
     display: flex; align-items: center; justify-content: center;
     font-size: 18px;
@@ -42,7 +51,7 @@
     align-items: center;
     gap: 14px;
     padding: 12px 22px;
-    color: #f0e7e8;
+    color: #b5b5b5;
     font-size: 14px;
     font-weight: 500;
     border-left: 3px solid transparent;
@@ -50,17 +59,17 @@
     white-space: nowrap;
 }
 .sidebar-nav .nav-link i { width: 20px; text-align: center; font-size: 16px; }
-.sidebar-nav .nav-link:hover { background: rgba(255,255,255,.1); color: #fff; }
+.sidebar-nav .nav-link:hover { background: #1c1c1c; color: #fff; }
 .sidebar-nav .nav-link.active {
-    background: rgba(255,255,255,.14);
-    color: #fff;
-    border-left-color: var(--crust-highlight);
+    background: rgba(245,196,0,.12);
+    color: var(--crust-yellow);
+    border-left-color: var(--crust-yellow);
     font-weight: 600;
 }
-.sidebar-nav .nav-link.active i { color: var(--crust-highlight); }
+.sidebar-nav .nav-link.active i { color: var(--crust-yellow); }
 
-.sidebar-footer { border-top: 1px solid rgba(255,255,255,.14); padding: 10px 0; }
-.sidebar-footer .nav-link { color: #f0e7e8; }
+.sidebar-footer { border-top: 1px solid #2a2a2a; padding: 10px 0; }
+.sidebar-footer .nav-link { color: #b5b5b5; }
 .sidebar-footer .nav-link:hover { color: #fff; }
 .sidebar-footer .text-danger { color: #ff6b6b !important; }
 
@@ -166,8 +175,8 @@
 .nav-user-avatar {
     width: 38px; height: 38px;
     border-radius: 10px;
-    background: var(--crust-primary);
-    color: #fff;
+    background: var(--crust-yellow);
+    color: var(--crust-black);
     display: flex; align-items: center; justify-content: center;
     font-weight: 700;
 }
@@ -177,6 +186,49 @@
 
 .notif-menu { min-width: 280px; padding: 8px 0; }
 .notif-menu .dropdown-item { padding: 10px 16px; font-size: 13px; }
+
+/* ---------- Admin brand accents ---------- */
+.admin-main a:not(.btn):not(.nav-link):not(.page-link),
+.crust-navbar a:not(.btn):not(.nav-link):not(.page-link) { color: var(--crust-black); }
+.admin-main a:not(.btn):not(.nav-link):not(.page-link):hover,
+.crust-navbar a:not(.btn):not(.nav-link):not(.page-link):hover { color: var(--crust-yellow-dark); }
+.admin-body .btn-crust {
+    color: var(--crust-black);
+    box-shadow: 0 3px 8px rgba(245,196,0,.22);
+}
+.admin-body .btn-crust:hover { background: var(--crust-black); color: var(--crust-yellow); }
+.admin-body .btn-crust-dark:hover { background: var(--crust-yellow); color: var(--crust-black); }
+.admin-body .btn-outline-crust { border-color: var(--crust-black); color: var(--crust-black); }
+.admin-body .btn-outline-crust:hover {
+    background: var(--crust-black);
+    border-color: var(--crust-black);
+    color: var(--crust-yellow);
+}
+.admin-body .btn-primary {
+    --bs-btn-color: var(--crust-black);
+    --bs-btn-bg: var(--crust-yellow);
+    --bs-btn-border-color: var(--crust-yellow);
+    --bs-btn-hover-color: var(--crust-yellow);
+    --bs-btn-hover-bg: var(--crust-black);
+    --bs-btn-hover-border-color: var(--crust-black);
+    --bs-btn-focus-shadow-rgb: 245,196,0;
+    --bs-btn-active-color: var(--crust-yellow);
+    --bs-btn-active-bg: var(--crust-black);
+    --bs-btn-active-border-color: var(--crust-black);
+    --bs-btn-disabled-color: var(--crust-black);
+    --bs-btn-disabled-bg: var(--crust-yellow);
+    --bs-btn-disabled-border-color: var(--crust-yellow);
+}
+.admin-body .bg-yellow { color: var(--crust-black) !important; }
+.admin-body .stat-icon.bg-yellow-soft { background: rgba(245,196,0,.15); color: #b8860b; }
+.admin-body .action-btn:hover,
+.admin-body .pagination-crust a:hover { color: var(--crust-black); }
+.admin-body .form-control:focus,
+.admin-body .form-select:focus {
+    border-color: var(--crust-yellow);
+    box-shadow: 0 0 0 .2rem rgba(245,196,0,.2);
+}
+.admin-body :focus-visible { outline-color: var(--crust-yellow); }
 
 /* ---------- Dashboard charts ---------- */
 .chart-wrapper { position: relative; height: 280px; }

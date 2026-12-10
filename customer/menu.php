@@ -5,8 +5,15 @@
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/inventory_functions.php';
 
 $pdo = db();
+<<<<<<< HEAD
+=======
+sync_food_availability($pdo);
+
+/* ---- Filters from URL ---- */
+>>>>>>> 022df24 (Update Admin Panel Only)
 $catId = isset($_GET['cat']) ? (int)$_GET['cat'] : 0;
 $search = trim($_GET['q'] ?? '');
 $categories = $pdo->query("SELECT id, name FROM categories WHERE status = 'active' ORDER BY sort_order, name")->fetchAll();

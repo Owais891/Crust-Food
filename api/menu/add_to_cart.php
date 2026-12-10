@@ -5,6 +5,7 @@
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
+require_once __DIR__ . '/../../includes/inventory_functions.php';
 
 header('Content-Type: application/json');
 
@@ -23,10 +24,15 @@ if (!$foodId) {
 }
 
 // Verify food exists and is available
+<<<<<<< HEAD
 $stmt = db()->prepare("SELECT f.id, f.name
                        FROM food_items f
                        JOIN categories c ON c.id = f.category_id AND c.status = 'active'
                        WHERE f.id = ? AND f.is_available = 1");
+=======
+sync_food_availability();
+$stmt = db()->prepare("SELECT id, name, price FROM food_items WHERE id = ? AND is_available = 1");
+>>>>>>> 022df24 (Update Admin Panel Only)
 $stmt->execute([$foodId]);
 $food = $stmt->fetch();
 if (!$food) {

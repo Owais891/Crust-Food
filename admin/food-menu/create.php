@@ -5,6 +5,7 @@
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
+require_once __DIR__ . '/../../includes/inventory_functions.php';
 require_once __DIR__ . '/../../includes/auth_check.php';
 $required = 'food.manage';
 require_once __DIR__ . '/../../includes/role_check.php';
@@ -23,7 +24,7 @@ $form = [
     'description'  => '',
     'price'        => '',
     'prep_time'    => 15,
-    'is_available' => 1,
+    'is_available' => 0,
     'is_featured'  => 0,
     'image'        => '',
     'sizes'        => '',
@@ -37,7 +38,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form['description']  = trim($_POST['description'] ?? '');
     $form['price']        = trim($_POST['price'] ?? '');
     $form['prep_time']    = (int)($_POST['prep_time'] ?? 15);
-    $form['is_available'] = isset($_POST['is_available']) ? 1 : 0;
     $form['is_featured']  = isset($_POST['is_featured'])  ? 1 : 0;
     $form['sizes']        = trim($_POST['sizes'] ?? '');
     $sizeError = null;
@@ -98,8 +98,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $form['is_featured'],
             ]);
             $newId = (int)$pdo->lastInsertId();
+<<<<<<< HEAD
             save_food_sizes($pdo, $newId, $sizes);
             $pdo->commit();
+=======
+            sync_food_availability($pdo);
+>>>>>>> 022df24 (Update Admin Panel Only)
             log_activity('Create Food Item', 'food-menu', 'Created food item: ' . $form['name'] . ' (ID #' . $newId . ')');
             set_flash('success', 'Food item "' . $form['name'] . '" added successfully.');
             redirect(BASE_URL . '/admin/food-menu/');
@@ -209,12 +213,8 @@ require __DIR__ . '/../../includes/header.php';
 
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label class="form-label d-block">Available</label>
-                            <label class="switch">
-                                <input type="checkbox" name="is_available" value="1" <?php echo $form['is_available'] ? 'checked' : ''; ?>>
-                                <span class="slider"></span>
-                            </label>
-                            <span class="ms-2 fs-7 text-muted">Toggle if item is in stock.</span>
+                            <label class="form-label d-block">Availability</label>
+                            <p class="fs-7 text-muted mb-0">Managed automatically from recipe ingredient stock. Add a recipe in Inventory to make this item available.</p>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label d-block">Featured</label>

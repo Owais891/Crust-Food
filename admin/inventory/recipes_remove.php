@@ -5,6 +5,7 @@
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
+require_once __DIR__ . '/../../includes/inventory_functions.php';
 require_once __DIR__ . '/../../includes/auth_check.php';
 $required = 'inventory.manage';
 require_once __DIR__ . '/../../includes/role_check.php';
@@ -44,12 +45,19 @@ try {
         redirect(BASE_URL . '/admin/inventory/?tab=recipes');
     }
 
+    $pdo->beginTransaction();
     $del = $pdo->prepare('DELETE FROM recipe_ingredients WHERE id = ?');
     $del->execute([$riId]);
+
+    sync_food_availability($pdo);
+    $pdo->commit();
 
     log_activity('Remove Recipe Ingredient', 'inventory', 'Removed ingredient "' . $ri['item_name'] . '" from recipe for "' . $ri['food_name'] . '"');
     set_flash('success', 'Ingredient removed from recipe.');
 } catch (Throwable $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     set_flash('error', 'Could not remove ingredient. ' . $e->getMessage());
 }
 

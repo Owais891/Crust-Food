@@ -7,6 +7,7 @@
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
+require_once __DIR__ . '/../../includes/inventory_functions.php';
 require_once __DIR__ . '/../../includes/auth_check.php';
 $required = 'inventory.manage';
 require_once __DIR__ . '/../../includes/role_check.php';
@@ -156,6 +157,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
                 $upsert->execute([$recipeId, $itemId, $qty, $unit]);
 
+                sync_food_availability($pdo);
                 $pdo->commit();
 
                 $ingStmt = $pdo->prepare('SELECT name FROM inventory_items WHERE id = ?');
@@ -186,6 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pdo->prepare('UPDATE recipes SET yield = ?, updated_at = NOW() WHERE id = ?')
                         ->execute([$yield, $recipe['id']]);
                 }
+                sync_food_availability($pdo);
                 log_activity('Update Recipe Yield', 'inventory', 'Set yield=' . $yield . ' for recipe "' . $food['name'] . '"');
                 set_flash('success', 'Recipe yield updated.');
                 redirect(BASE_URL . '/admin/inventory/recipes.php?food_id=' . $foodId);

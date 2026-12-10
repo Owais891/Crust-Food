@@ -9,6 +9,7 @@
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
+require_once __DIR__ . '/../../includes/inventory_functions.php';
 require_once __DIR__ . '/../../includes/auth_check.php';
 $required = 'purchases.manage';
 require_once __DIR__ . '/../../includes/role_check.php';
@@ -82,6 +83,8 @@ try {
             $_SESSION['user_id'] ?? null,
         ]);
     }
+
+    sync_food_availability($pdo);
 
     // Mark purchase as received
     $pdo->prepare("UPDATE purchases SET status = 'received', updated_at = NOW() WHERE id = ?")

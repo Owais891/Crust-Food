@@ -5,6 +5,7 @@
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
+require_once __DIR__ . '/../../includes/inventory_functions.php';
 require_once __DIR__ . '/../../includes/auth_check.php';
 $required = 'inventory.manage';
 require_once __DIR__ . '/../../includes/role_check.php';
@@ -84,6 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $form['status'],
                 $id,
             ]);
+            sync_food_availability($pdo);
             log_activity('Update Inventory Item', 'inventory', 'Updated item: ' . $form['name'] . ' (ID #' . $id . ')');
             set_flash('success', 'Inventory item updated successfully.');
             redirect(BASE_URL . '/admin/inventory/?tab=items');

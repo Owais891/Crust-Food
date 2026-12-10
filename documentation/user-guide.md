@@ -168,6 +168,12 @@ Designed for kitchen staff. Shows only orders that need attention.
    - Featured (toggle — shows on homepage)
 3. Click **Save**
 
+Items without an uploaded image show a bundled Pexels stock thumbnail in the Food Menu list
+([Pexels license](https://www.pexels.com/license/)). Uploading an image for an item replaces its stock thumbnail.
+Availability is automatic: a food item is available when it has a recipe and all recipe ingredients have stock.
+If any ingredient reaches zero, the item becomes unavailable; replenishing stock makes it available again.
+Items without a recipe remain unavailable until ingredients are added to their recipe.
+
 ### Filter & Search
 - Filter by category, availability, featured status
 - Search by name

@@ -661,10 +661,18 @@ INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES
 (6,1),(6,140);
 
 -- ---- DEFAULT ADMIN USER ----
+<<<<<<< HEAD
 -- Username/email: crusthouse@gmail.com
 -- Password is stored as a PHP password_hash() hash.
 INSERT INTO `users` (`id`,`role_id`,`name`,`email`,`username`,`password`,`phone`,`status`) VALUES
 (1,1,'Super Admin','crusthouse@gmail.com','crusthouse@gmail.com','$2y$10$PDe.EWnw9jqVRi6XYDITK.VO.xVQfhRz.3s1W6g5Qd7OlvNDv4mvm','0300-1234567','active');
+=======
+-- Username: admin
+-- Password: Admin@2024
+-- Hashed with PHP password_hash using bcrypt.
+INSERT INTO `users` (`id`,`role_id`,`name`,`email`,`username`,`password`,`phone`,`status`) VALUES
+(1,1,'Super Admin','admin@crustfood.com','admin','$2y$10$KzpXQHF1bCyp5WDLoNn92enoRe1htRk/2O2tB1osYyNfqHgcS.Yae','0300-1234567','active');
+>>>>>>> 022df24 (Update Admin Panel Only)
 
 -- ---- SETTINGS ----
 INSERT INTO `settings` (`key_name`,`value`) VALUES

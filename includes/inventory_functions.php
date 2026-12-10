@@ -8,6 +8,30 @@
  * Returns ['success'=>true] on success,
  * or ['success'=>false,'message'=>string] on failure (transaction rolled back).
  */
+function sync_food_availability($pdo = null)
+{
+    $pdo = $pdo ?: db();
+    $pdo->exec(
+        "UPDATE food_items f
+         SET f.is_available = CASE
+             WHEN EXISTS (
+                 SELECT 1
+                 FROM recipes r
+                 JOIN recipe_ingredients ri ON ri.recipe_id = r.id
+                 WHERE r.food_id = f.id
+             )
+             AND NOT EXISTS (
+                 SELECT 1
+                 FROM recipes r
+                 JOIN recipe_ingredients ri ON ri.recipe_id = r.id
+                 JOIN inventory_items ii ON ii.id = ri.item_id
+                 WHERE r.food_id = f.id AND ii.quantity <= 0
+             )
+             THEN 1 ELSE 0
+         END"
+    );
+}
+
 function deduct_inventory_for_order($orderId)
 {
     $pdo = db();
@@ -90,6 +114,7 @@ function deduct_inventory_for_order($orderId)
         $pdo->prepare('UPDATE orders SET inventory_deducted = 1 WHERE id = ?')
             ->execute([$orderId]);
 
+        sync_food_availability($pdo);
         $pdo->commit();
         return ['success' => true];
     } catch (Exception $e) {

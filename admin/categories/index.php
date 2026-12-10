@@ -36,6 +36,17 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $categories = $stmt->fetchAll();
 
+$defaultCategoryImages = [
+    'burgers'          => 'burger-classic.jpg',
+    'pizza'             => 'pizza-cheese.jpg',
+    'zinger'            => 'burger-zinger.jpg',
+    'fried chicken'     => 'fried-chicken.jpg',
+    'fries'             => 'fries.jpg',
+    'snacks'            => 'chicken-nuggets.jpg',
+    'drinks'            => 'soft-drink.jpg',
+    'deals and combos'  => 'meal-combo.jpg',
+];
+
 $totalCategories = count_rows('categories');
 $activeCount     = count_rows('categories', "status = 'active'");
 $inactiveCount   = count_rows('categories', "status = 'inactive'");
@@ -131,13 +142,19 @@ require __DIR__ . '/../../includes/header.php';
                     </thead>
                     <tbody>
                         <?php foreach ($categories as $i => $cat): ?>
+                            <?php
+                            $defaultImage = $defaultCategoryImages[mb_strtolower(trim($cat['name']))] ?? '';
+                            $imageUrl = !empty($cat['image'])
+                                ? UPLOADS_URL . '/categories/' . $cat['image']
+                                : ($defaultImage ? ASSETS_URL . '/images/food/' . $defaultImage : '');
+                            ?>
                             <tr>
                                 <td><?php echo $i + 1; ?></td>
                                 <td>
                                     <div class="d-flex align-items-center gap-2">
-                                        <?php if (!empty($cat['image'])): ?>
-                                            <img src="<?php echo e(UPLOADS_URL . '/categories/' . $cat['image']); ?>"
-                                                 class="food-thumb" alt=""
+                                        <?php if ($imageUrl): ?>
+                                            <img src="<?php echo e($imageUrl); ?>"
+                                                 class="food-thumb" alt="<?php echo e($cat['name']); ?>"
                                                  onerror="this.style.display='none'">
                                         <?php else: ?>
                                             <div class="food-thumb d-flex align-items-center justify-content-center bg-yellow-soft">

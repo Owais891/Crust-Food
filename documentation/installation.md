@@ -80,6 +80,7 @@ define('DB_PASS', '');    // <-- change this if you set a MySQL password
 
 > Default XAMPP has no MySQL password (empty string), so no change is usually needed.
 
+<<<<<<< HEAD
 ### 7. Admin Login
 
 The database seeds the Super Admin account. If an existing installation needs
@@ -87,6 +88,21 @@ the seeded credentials restored, run `php auth/setup_admin.php` from the project
 directory. This reset utility is available only from the command line.
 
 ### 8. Access the System
+=======
+### 6. Verify the Admin Password
+
+The database seeds an admin account with these credentials:
+
+- **Username**: `admin`
+- **Password**: `Admin@2024`
+
+If you imported an older copy of the database and these credentials do not work,
+open `http://localhost/crust-food/auth/setup_admin.php` locally and use its
+password setup form once. Remove `auth/setup_admin.php` from the web server
+afterward.
+
+### 7. Access the System
+>>>>>>> 022df24 (Update Admin Panel Only)
 
 | URL | Purpose |
 |-----|---------|

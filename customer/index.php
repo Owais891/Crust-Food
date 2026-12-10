@@ -5,7 +5,9 @@
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/inventory_functions.php';
 
+sync_food_availability();
 // Featured foods
 $featured = db()->query("SELECT f.*, c.name AS cat_name FROM food_items f
                          JOIN categories c ON c.id = f.category_id

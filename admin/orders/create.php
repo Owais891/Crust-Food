@@ -5,11 +5,13 @@
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
+require_once __DIR__ . '/../../includes/inventory_functions.php';
 require_once __DIR__ . '/../../includes/auth_check.php';
 $required = 'orders.manage';
 require_once __DIR__ . '/../../includes/role_check.php';
 
 $pdo = db();
+sync_food_availability($pdo);
 
 /* ----------------------------------------------------------------
  |  Handle POST

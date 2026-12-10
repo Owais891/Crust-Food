@@ -10,6 +10,8 @@ $required = 'food.manage';
 require_once __DIR__ . '/../../includes/role_check.php';
 
 $pdo = db();
+require_once __DIR__ . '/../../includes/inventory_functions.php';
+sync_food_availability($pdo);
 
 // ---- Filters ----
 $search    = trim($_GET['search'] ?? '');
@@ -34,6 +36,12 @@ if ($feat  === 'no')  { $where[] = 'f.is_featured = 0'; }
 $whereSql = $where ? implode(' AND ', $where) : '1=1';
 
 $sql = "SELECT f.*, c.name AS category_name
+              , EXISTS (
+                  SELECT 1
+                  FROM recipes r
+                  JOIN recipe_ingredients ri ON ri.recipe_id = r.id
+                  WHERE r.food_id = f.id
+              ) AS has_recipe
         FROM food_items f
         LEFT JOIN categories c ON c.id = f.category_id
         WHERE $whereSql
@@ -41,6 +49,37 @@ $sql = "SELECT f.*, c.name AS category_name
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $items = $stmt->fetchAll();
+
+$defaultFoodImages = [
+    1  => 'burger-classic.jpg',
+    2  => 'burger-chicken.jpg',
+    3  => 'burger-double.jpg',
+    4  => 'pizza-cheese.jpg',
+    5  => 'pizza-pepperoni.jpg',
+    6  => 'pizza-bbq.jpg',
+    7  => 'burger-zinger.jpg',
+    8  => 'meal-combo.jpg',
+    9  => 'fried-chicken.jpg',
+    10 => 'fried-chicken-wings.jpg',
+    11 => 'fries.jpg',
+    12 => 'loaded-fries.jpg',
+    13 => 'chicken-nuggets.jpg',
+    14 => 'soft-drink.jpg',
+    15 => 'water-bottle.jpg',
+    16 => 'meal-combo.jpg',
+    17 => 'burger-double.jpg',
+    18 => 'fried-chicken.jpg',
+];
+$defaultFoodImagesByCategory = [
+    1 => 'burger-classic.jpg',
+    2 => 'pizza-cheese.jpg',
+    3 => 'burger-zinger.jpg',
+    4 => 'fried-chicken.jpg',
+    5 => 'fries.jpg',
+    6 => 'chicken-nuggets.jpg',
+    7 => 'soft-drink.jpg',
+    8 => 'meal-combo.jpg',
+];
 
 // Category dropdown source (all categories, regardless of status, so admin can see orphan items)
 $catsStmt = $pdo->query("SELECT id, name, status FROM categories ORDER BY name ASC");
@@ -50,7 +89,14 @@ $allCats  = $catsStmt->fetchAll();
 $totalItems   = count_rows('food_items');
 $availableItm = count_rows('food_items', "is_available = 1");
 $featuredItm  = count_rows('food_items', "is_featured = 1");
-$outOfStock   = count_rows('food_items', "is_available = 0");
+$outOfStock   = count_rows(
+    'food_items',
+    "is_available = 0 AND EXISTS (
+        SELECT 1 FROM recipes r
+        JOIN recipe_ingredients ri ON ri.recipe_id = r.id
+        WHERE r.food_id = food_items.id
+    )"
+);
 
 $page_title = 'Food Menu';
 $active     = 'food-menu';
@@ -171,16 +217,20 @@ require __DIR__ . '/../../includes/header.php';
                     </thead>
                     <tbody>
                         <?php foreach ($items as $it): ?>
+                            <?php
+                            $defaultImage = $defaultFoodImages[(int)$it['id']]
+                                ?? $defaultFoodImagesByCategory[(int)$it['category_id']]
+                                ?? '';
+                            $imageUrl = !empty($it['image'])
+                                ? UPLOADS_URL . '/food/' . $it['image']
+                                : ($defaultImage ? ASSETS_URL . '/images/food/' . $defaultImage : '');
+                            ?>
                             <tr>
                                 <td>
-                                    <?php if (!empty($it['image'])): ?>
-                                        <img src="<?php echo e(UPLOADS_URL . '/food/' . $it['image']); ?>"
-                                             class="food-thumb" alt=""
+                                    <?php if ($imageUrl): ?>
+                                        <img src="<?php echo e($imageUrl); ?>"
+                                             class="food-thumb" alt="<?php echo e($it['name']); ?>"
                                              onerror="this.style.display='none'">
-                                    <?php else: ?>
-                                        <div class="food-thumb d-flex align-items-center justify-content-center bg-yellow-soft">
-                                            <i class="fa-solid fa-utensils"></i>
-                                        </div>
                                     <?php endif; ?>
                                 </td>
                                 <td>
@@ -201,7 +251,9 @@ require __DIR__ . '/../../includes/header.php';
                                 <td class="fw-600"><?php echo money($it['price']); ?></td>
                                 <td><?php echo (int)$it['prep_time']; ?> min</td>
                                 <td>
-                                    <?php if ((int)$it['is_available'] === 1): ?>
+                                    <?php if (!(int)$it['has_recipe']): ?>
+                                        <span class="badge-status badge-warning">No recipe</span>
+                                    <?php elseif ((int)$it['is_available'] === 1): ?>
                                         <span class="badge-status badge-success">Available</span>
                                     <?php else: ?>
                                         <span class="badge-status badge-danger">Out of stock</span>
