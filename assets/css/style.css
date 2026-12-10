@@ -699,12 +699,38 @@ button:disabled, input:disabled, select:disabled, textarea:disabled {
 }
 .btn-login:hover, .btn-register:hover { background: var(--crust-primary-dark); color: #fff; box-shadow: var(--shadow-sm); }
 .admin-login-page {
+    --crust-primary: #f5c400;
+    --crust-primary-dark: #d9aa00;
+    --crust-secondary: #f5c400;
+    --crust-accent: #f5c400;
+    --crust-accent-dark: #b8860b;
+    --crust-highlight: #f5c400;
+    --crust-yellow: #f5c400;
+    --crust-yellow-dark: #d9aa00;
     min-height: 100vh;
     display: grid;
     place-items: center;
     padding: 24px;
     background: var(--crust-light-gray);
 }
+.admin-login-page .login-left::after {
+    border-color: rgba(245,196,0,.3);
+    box-shadow: 0 0 0 24px rgba(245,196,0,.04), 0 0 0 48px rgba(245,196,0,.03);
+}
+.admin-login-page .login-left .brand-icon {
+    background: var(--crust-yellow);
+    color: var(--crust-black);
+}
+.admin-login-page .btn-login { color: var(--crust-black); }
+.admin-login-page .btn-login:hover {
+    background: var(--crust-black);
+    color: var(--crust-yellow);
+}
+.admin-login-page .form-control-lg-crust:focus {
+    border-color: var(--crust-yellow);
+    box-shadow: 0 0 0 .2rem rgba(245,196,0,.2);
+}
+.admin-login-page :focus-visible { outline-color: var(--crust-yellow); }
 .site-nav :focus-visible, .crust-sidebar :focus-visible {
     outline-color: var(--crust-highlight);
 }
