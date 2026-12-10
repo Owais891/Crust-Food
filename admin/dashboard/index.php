@@ -6,6 +6,8 @@ require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
 require_once __DIR__ . '/../../includes/auth_check.php';
+$required = 'dashboard.view';
+require_once __DIR__ . '/../../includes/role_check.php';
 
 // ---------- Stats ----------
 $pdo = db();
@@ -28,12 +30,149 @@ $cancelledOrders= count_rows('orders', "status = 'cancelled'");
 $totalCustomers = count_rows('customers');
 $totalEmployees = count_rows('employees', "status = 'active'");
 $availableTables= count_rows('tables', "status = 'available'");
-$lowStockItems  = count_rows('inventory_items', "quantity <= min_quantity");
+$lowStockItems  = count_rows('inventory_items', "quantity > 0 AND quantity <= min_quantity");
 
 // Monthly revenue + expenses
 $monthRevenue = (float)$pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE created_at >= '$monthStart' AND status IN ('completed','delivered')")->fetchColumn();
 $totalExpenses = (float)$pdo->query("SELECT COALESCE(SUM(amount),0) FROM expenses")->fetchColumn();
 $estProfit = $totalSales - $totalExpenses;
+
+// Keep report links aligned with the all-time dashboard sales and profit figures.
+$salesStartStmt = $pdo->query("SELECT DATE(MIN(created_at)) FROM orders WHERE status IN ('completed','delivered')");
+$salesStart = $salesStartStmt->fetchColumn() ?: $today;
+$profitStartStmt = $pdo->query(
+    "SELECT MIN(report_date) FROM (
+        SELECT DATE(created_at) AS report_date FROM orders WHERE status IN ('completed','delivered')
+        UNION ALL
+        SELECT expense_date AS report_date FROM expenses
+    ) AS report_dates"
+);
+$profitStart = $profitStartStmt->fetchColumn() ?: $today;
+$salesReportUrl = BASE_URL . '/admin/reports/?' . http_build_query([
+    'type' => 'sales',
+    'from' => $salesStart,
+    'to' => $today,
+]);
+$todaySalesReportUrl = BASE_URL . '/admin/reports/?' . http_build_query([
+    'type' => 'sales',
+    'from' => $today,
+    'to' => $today,
+]);
+$profitReportUrl = BASE_URL . '/admin/reports/?' . http_build_query([
+    'type' => 'pl',
+    'from' => $profitStart,
+    'to' => $today,
+]);
+
+$dashboardTiles = [
+    [
+        'label' => 'Total Sales',
+        'value' => money($totalSales),
+        'icon' => 'fa-sack-dollar',
+        'icon_class' => 'bg-yellow-soft',
+        'url' => $salesReportUrl,
+        'permission' => 'reports.view',
+        'destination' => 'sales report',
+    ],
+    [
+        'label' => "Today's Revenue",
+        'value' => money($todayRevenue),
+        'icon' => 'fa-money-bill-trend-up',
+        'icon_class' => 'bg-green-soft',
+        'url' => $todaySalesReportUrl,
+        'permission' => 'reports.view',
+        'destination' => "today's sales report",
+    ],
+    [
+        'label' => 'Total Orders',
+        'value' => $totalOrders,
+        'icon' => 'fa-receipt',
+        'icon_class' => 'bg-blue-soft',
+        'url' => BASE_URL . '/admin/orders/',
+        'permission' => 'orders.manage',
+        'destination' => 'all orders',
+    ],
+    [
+        'label' => 'Pending Orders',
+        'value' => $pendingOrders,
+        'icon' => 'fa-hourglass-half',
+        'icon_class' => 'bg-red-soft',
+        'url' => BASE_URL . '/admin/orders/?status=pending',
+        'permission' => 'orders.manage',
+        'destination' => 'pending orders',
+    ],
+    [
+        'label' => 'Completed Orders',
+        'value' => $completedOrders,
+        'icon' => 'fa-circle-check',
+        'icon_class' => 'bg-green-soft',
+        'url' => BASE_URL . '/admin/orders/?status=fulfilled',
+        'permission' => 'orders.manage',
+        'destination' => 'completed and delivered orders',
+    ],
+    [
+        'label' => 'Customers',
+        'value' => $totalCustomers,
+        'icon' => 'fa-users',
+        'icon_class' => 'bg-purple-soft',
+        'url' => BASE_URL . '/admin/customers/',
+        'permission' => 'customers.manage',
+        'destination' => 'customers',
+    ],
+    [
+        'label' => 'Employees',
+        'value' => $totalEmployees,
+        'icon' => 'fa-id-badge',
+        'icon_class' => 'bg-dark-soft',
+        'url' => BASE_URL . '/admin/employees/?status=active',
+        'permission' => 'employees.manage',
+        'destination' => 'employees',
+    ],
+    [
+        'label' => 'Estimated Profit',
+        'value' => money($estProfit),
+        'icon' => 'fa-coins',
+        'icon_class' => 'bg-yellow-soft',
+        'url' => $profitReportUrl,
+        'permission' => 'reports.view',
+        'destination' => 'profit and loss report',
+    ],
+];
+
+$secondaryTiles = [
+    [
+        'label' => 'Low-stock items',
+        'value' => $lowStockItems,
+        'icon' => 'fa-triangle-exclamation',
+        'icon_class' => 'bg-red-soft',
+        'url' => BASE_URL . '/admin/inventory/?stock=low',
+        'permission' => 'inventory.manage',
+    ],
+    [
+        'label' => 'Available tables',
+        'value' => $availableTables,
+        'icon' => 'fa-chair',
+        'icon_class' => 'bg-green-soft',
+        'url' => BASE_URL . '/admin/tables/?status=available',
+        'permission' => 'tables.manage',
+    ],
+    [
+        'label' => 'Cancelled orders',
+        'value' => $cancelledOrders,
+        'icon' => 'fa-ban',
+        'icon_class' => 'bg-red-soft',
+        'url' => BASE_URL . '/admin/orders/?status=cancelled',
+        'permission' => 'orders.manage',
+    ],
+    [
+        'label' => 'Total expenses',
+        'value' => money($totalExpenses),
+        'icon' => 'fa-wallet',
+        'icon_class' => 'bg-purple-soft',
+        'url' => BASE_URL . '/admin/expenses/',
+        'permission' => 'expenses.manage',
+    ],
+];
 
 // ---------- Charts data ----------
 // Daily sales (last 7 days)
@@ -86,58 +225,36 @@ require __DIR__ . '/../../includes/header.php';
 ?>
 <!-- Stats Grid -->
 <div class="dashboard-stats">
-    <div class="stat-card">
-        <div class="stat-icon bg-yellow-soft"><i class="fa-solid fa-sack-dollar"></i></div>
-        <div class="stat-info"><p class="stat-value"><?php echo money($totalSales); ?></p><p class="stat-label">Total Sales</p></div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon bg-green-soft"><i class="fa-solid fa-money-bill-trend-up"></i></div>
-        <div class="stat-info"><p class="stat-value"><?php echo money($todayRevenue); ?></p><p class="stat-label">Today's Revenue</p></div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon bg-blue-soft"><i class="fa-solid fa-receipt"></i></div>
-        <div class="stat-info"><p class="stat-value"><?php echo $totalOrders; ?></p><p class="stat-label">Total Orders</p></div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon bg-red-soft"><i class="fa-solid fa-hourglass-half"></i></div>
-        <div class="stat-info"><p class="stat-value"><?php echo $pendingOrders; ?></p><p class="stat-label">Pending Orders</p></div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon bg-green-soft"><i class="fa-solid fa-circle-check"></i></div>
-        <div class="stat-info"><p class="stat-value"><?php echo $completedOrders; ?></p><p class="stat-label">Completed Orders</p></div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon bg-purple-soft"><i class="fa-solid fa-users"></i></div>
-        <div class="stat-info"><p class="stat-value"><?php echo $totalCustomers; ?></p><p class="stat-label">Customers</p></div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon bg-dark-soft"><i class="fa-solid fa-id-badge"></i></div>
-        <div class="stat-info"><p class="stat-value"><?php echo $totalEmployees; ?></p><p class="stat-label">Employees</p></div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon bg-yellow-soft"><i class="fa-solid fa-coins"></i></div>
-        <div class="stat-info"><p class="stat-value"><?php echo money($estProfit); ?></p><p class="stat-label">Estimated Profit</p></div>
-    </div>
+    <?php foreach ($dashboardTiles as $tile): ?>
+        <?php $canNavigate = can($tile['permission']); ?>
+        <?php if ($canNavigate): ?>
+            <a href="<?php echo e($tile['url']); ?>" class="stat-card dashboard-stat-link"
+               aria-label="<?php echo e($tile['label'] . '. View ' . $tile['destination']); ?>">
+        <?php else: ?>
+            <div class="stat-card">
+        <?php endif; ?>
+            <div class="stat-icon <?php echo e($tile['icon_class']); ?>"><i class="fa-solid <?php echo e($tile['icon']); ?>" aria-hidden="true"></i></div>
+            <div class="stat-info"><p class="stat-value"><?php echo e($tile['value']); ?></p><p class="stat-label"><?php echo e($tile['label']); ?></p></div>
+        <?php echo $canNavigate ? '</a>' : '</div>'; ?>
+    <?php endforeach; ?>
 </div>
 
 <!-- Secondary stats -->
 <div class="row g-3 mb-4">
-    <div class="col-md-3"><div class="crust-card p-3 d-flex align-items-center gap-3">
-        <div class="stat-icon bg-red-soft"><i class="fa-solid fa-triangle-exclamation"></i></div>
-        <div><div class="fw-700" style="font-size:20px;color:var(--crust-danger)"><?php echo $lowStockItems; ?></div><small class="text-muted">Low-stock items</small></div>
-    </div></div>
-    <div class="col-md-3"><div class="crust-card p-3 d-flex align-items-center gap-3">
-        <div class="stat-icon bg-green-soft"><i class="fa-solid fa-chair"></i></div>
-        <div><div class="fw-700" style="font-size:20px"><?php echo $availableTables; ?></div><small class="text-muted">Available tables</small></div>
-    </div></div>
-    <div class="col-md-3"><div class="crust-card p-3 d-flex align-items-center gap-3">
-        <div class="stat-icon bg-danger" style="background:rgba(227,52,47,.12)!important;color:#e3342f"><i class="fa-solid fa-ban"></i></div>
-        <div><div class="fw-700" style="font-size:20px"><?php echo $cancelledOrders; ?></div><small class="text-muted">Cancelled orders</small></div>
-    </div></div>
-    <div class="col-md-3"><div class="crust-card p-3 d-flex align-items-center gap-3">
-        <div class="stat-icon bg-purple-soft"><i class="fa-solid fa-wallet"></i></div>
-        <div><div class="fw-700" style="font-size:20px"><?php echo money($totalExpenses); ?></div><small class="text-muted">Total expenses</small></div>
-    </div></div>
+    <?php foreach ($secondaryTiles as $tile): ?>
+        <div class="col-md-3">
+            <?php $canNavigate = can($tile['permission']); ?>
+            <?php if ($canNavigate): ?>
+                <a href="<?php echo e($tile['url']); ?>" class="crust-card p-3 d-flex align-items-center gap-3 dashboard-stat-link h-100"
+                   aria-label="<?php echo e($tile['label'] . '. View related records'); ?>">
+            <?php else: ?>
+                <div class="crust-card p-3 d-flex align-items-center gap-3 h-100">
+            <?php endif; ?>
+                <div class="stat-icon <?php echo e($tile['icon_class']); ?>"><i class="fa-solid <?php echo e($tile['icon']); ?>" aria-hidden="true"></i></div>
+                <div><div class="fw-700" style="font-size:20px"><?php echo e($tile['value']); ?></div><small class="text-muted"><?php echo e($tile['label']); ?></small></div>
+            <?php echo $canNavigate ? '</a>' : '</div>'; ?>
+        </div>
+    <?php endforeach; ?>
 </div>
 
 <!-- Charts -->

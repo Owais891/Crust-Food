@@ -74,7 +74,7 @@
 .hero-section { min-height: min(70vh, 680px); }
 
 @media (prefers-reduced-motion: reduce) {
-    .food-card:hover, .category-card:hover, .table-tile:hover, .kds-card:hover {
+    .food-card:hover, .category-card:hover, .table-tile:hover, .kds-card:hover, .dashboard-stat-link:hover {
         transform: none;
     }
 }

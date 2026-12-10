@@ -17,8 +17,10 @@ $pdo = db();
 $where  = [];
 $params = [];
 
-$status = $_GET['status'] ?? '';
-if ($status !== '' && in_array($status, ORDER_STATUSES, true)) {
+$status = isset($_GET['status']) && is_string($_GET['status']) ? trim($_GET['status']) : '';
+if ($status === 'fulfilled') {
+    $where[] = "o.status IN ('completed','delivered')";
+} elseif ($status !== '' && in_array($status, ORDER_STATUSES, true)) {
     $where[]      = 'o.status = ?';
     $params[]     = $status;
 }
@@ -131,6 +133,7 @@ require __DIR__ . '/../../includes/header.php';
         <label for="filter-status">Status</label>
         <select id="filter-status" name="status" class="form-select">
             <option value="">All statuses</option>
+            <option value="fulfilled" <?php echo $status === 'fulfilled' ? 'selected' : ''; ?>>Completed / Delivered</option>
             <?php foreach (ORDER_STATUSES as $s): ?>
                 <option value="<?php echo e($s); ?>" <?php echo $status === $s ? 'selected' : ''; ?>>
                     <?php echo e(ORDER_STATUS_LABELS[$s]); ?>
