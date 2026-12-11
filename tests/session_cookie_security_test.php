@@ -1,5 +1,5 @@
 <?php
-$_SERVER['SCRIPT_NAME'] = '/crust-food/customer/login.php';
+$_SERVER['SCRIPT_NAME'] = '/crust-food/auth/login.php';
 $_SERVER['HTTP_HOST'] = 'localhost';
 $_SERVER['HTTPS'] = 'on';
 

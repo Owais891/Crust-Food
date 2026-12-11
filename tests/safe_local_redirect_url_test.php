@@ -1,19 +1,19 @@
 <?php
-$_SERVER['SCRIPT_NAME'] = '/crust-food/customer/login.php';
+$_SERVER['SCRIPT_NAME'] = '/crust-food/admin/orders/create.php';
 $_SERVER['HTTP_HOST'] = 'localhost';
 
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../includes/functions.php';
 
-$fallback = BASE_URL . '/customer/index.php';
+$fallback = BASE_URL . '/admin/dashboard/';
 $cases = [
     'same-origin absolute URL' => [
-        BASE_URL . '/customer/orders.php',
-        BASE_URL . '/customer/orders.php',
+        BASE_URL . '/admin/orders/',
+        BASE_URL . '/admin/orders/',
     ],
     'same-app root-relative path' => [
-        '/crust-food/customer/checkout.php',
-        '/crust-food/customer/checkout.php',
+        '/crust-food/admin/orders/create.php',
+        '/crust-food/admin/orders/create.php',
     ],
     'external absolute URL' => [
         'https://outside.example/collect',
@@ -24,7 +24,7 @@ $cases = [
         $fallback,
     ],
     'path outside application base' => [
-        '/another-app/customer/orders.php',
+        '/another-app/admin/orders/',
         $fallback,
     ],
     'non-string redirect value' => [
@@ -32,7 +32,7 @@ $cases = [
         $fallback,
     ],
     'URL containing header line breaks' => [
-        BASE_URL . "/customer/orders.php\r\nLocation: https://outside.example",
+        BASE_URL . "/admin/orders/\r\nLocation: https://outside.example",
         $fallback,
     ],
 ];

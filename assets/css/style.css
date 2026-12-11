@@ -566,6 +566,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled {
 .food-card img { display: block; }
 .food-card h5 { color: var(--crust-black); }
 .category-card { color: var(--crust-text); }
+.category-image { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 50%; }
 .category-card:hover, .category-card:focus-visible {
     border-color: var(--crust-primary) !important;
     background: var(--crust-white) !important;

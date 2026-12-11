@@ -116,9 +116,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <button type="submit" class="btn-login">Sign In <i class="fa-solid fa-arrow-right ms-1"></i></button>
             </form>
 
-            <p class="text-center mt-3" style="font-size:13px;">
-                Are you a customer? <a href="<?php echo BASE_URL; ?>/customer/login.php" style="color:var(--crust-black);font-weight:600;">Customer Login</a>
-            </p>
         </div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

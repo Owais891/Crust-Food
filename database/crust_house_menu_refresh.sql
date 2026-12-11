@@ -46,6 +46,21 @@ WHERE (c.name = 'Burgers' AND f.name IN ('Classic Beef Burger', 'Chicken Cheese 
    OR (c.name = 'Drinks' AND f.name IN ('Soft Drink 500ml', 'Mineral Water 500ml'))
    OR (c.name = 'Deals and Combos' AND f.name IN ('Deal 1 - Solo', 'Deal 2 - Duo', 'Deal 3 - Family'));
 
+-- Assign bundled photographs to existing active menu items.
+UPDATE `food_items` f
+JOIN `categories` c ON c.id = f.category_id
+SET f.image = CASE c.name
+    WHEN 'Zinger' THEN 'menu-zinger-burger.jpg'
+    WHEN 'Fried Chicken' THEN 'menu-fried-chicken.jpg'
+    WHEN 'Fries' THEN 'menu-plain-fries.jpg'
+    WHEN 'Snacks' THEN 'menu-nuggets.jpg'
+    ELSE f.image
+END
+WHERE (c.name = 'Zinger' AND f.name = 'Zinger Burger')
+   OR (c.name = 'Fried Chicken' AND f.name = '2 Piece Fried Chicken')
+   OR (c.name = 'Fries' AND f.name = 'Regular Fries')
+   OR (c.name = 'Snacks' AND f.name = 'Chicken Nuggets (6 pcs)');
+
 UPDATE `food_items` f
 JOIN `categories` c ON c.id = f.category_id
 SET f.price = CASE f.name

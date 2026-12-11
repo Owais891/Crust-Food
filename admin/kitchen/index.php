@@ -115,6 +115,10 @@ require __DIR__ . '/../../includes/header.php';
                     <?php endif; ?>
 
                     <div class="kds-actions">
+                        <a href="<?php echo BASE_URL; ?>/admin/kitchen/ticket.php?id=<?php echo (int)$o['id']; ?>"
+                           class="btn btn-outline-dark" target="_blank" rel="noopener noreferrer">
+                            <i class="fa-solid fa-print"></i> Ticket
+                        </a>
                         <?php if ($o['status'] === 'confirmed'): ?>
                             <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/update_status.php">
                                 <?php echo csrf_field(); ?>
@@ -191,6 +195,7 @@ require __DIR__ . '/../../includes/header.php';
         const csrf = <?php echo json_encode(csrf_field()); ?>;
         const updateUrl = <?php echo json_encode(BASE_URL . '/admin/orders/update_status.php'); ?>;
         const viewUrl   = <?php echo json_encode(BASE_URL . '/admin/orders/'); ?> + 'view.php?id=' + o.id;
+        const ticketUrl = <?php echo json_encode(BASE_URL . '/admin/kitchen/ticket.php'); ?> + '?id=' + o.id;
 
         let btn = '';
         if (o.status === 'confirmed') {
@@ -224,7 +229,8 @@ require __DIR__ . '/../../includes/header.php';
                 </form>`;
             }
         }
-        return btn + `<a href="${viewUrl}" class="btn btn-outline-secondary"><i class="fa-solid fa-eye"></i></a>`;
+        return `<a href="${ticketUrl}" class="btn btn-outline-dark" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-print"></i> Ticket</a>`
+            + btn + `<a href="${viewUrl}" class="btn btn-outline-secondary"><i class="fa-solid fa-eye"></i></a>`;
     }
 
     function renderBoard(data) {

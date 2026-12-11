@@ -53,37 +53,6 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $items = $stmt->fetchAll();
 
-$defaultFoodImages = [
-    1  => 'burger-classic.jpg',
-    2  => 'burger-chicken.jpg',
-    3  => 'burger-double.jpg',
-    4  => 'pizza-cheese.jpg',
-    5  => 'pizza-pepperoni.jpg',
-    6  => 'pizza-bbq.jpg',
-    7  => 'burger-zinger.jpg',
-    8  => 'meal-combo.jpg',
-    9  => 'fried-chicken.jpg',
-    10 => 'fried-chicken-wings.jpg',
-    11 => 'fries.jpg',
-    12 => 'loaded-fries.jpg',
-    13 => 'chicken-nuggets.jpg',
-    14 => 'soft-drink.jpg',
-    15 => 'water-bottle.jpg',
-    16 => 'meal-combo.jpg',
-    17 => 'burger-double.jpg',
-    18 => 'fried-chicken.jpg',
-];
-$defaultFoodImagesByCategory = [
-    1 => 'burger-classic.jpg',
-    2 => 'pizza-cheese.jpg',
-    3 => 'burger-zinger.jpg',
-    4 => 'fried-chicken.jpg',
-    5 => 'fries.jpg',
-    6 => 'chicken-nuggets.jpg',
-    7 => 'soft-drink.jpg',
-    8 => 'meal-combo.jpg',
-];
-
 // Category dropdown source (all categories, regardless of status, so admin can see orphan items)
 $catsStmt = $pdo->query("SELECT id, name, status FROM categories ORDER BY name ASC");
 $allCats  = $catsStmt->fetchAll();
@@ -232,14 +201,7 @@ require __DIR__ . '/../../includes/header.php';
                     </thead>
                     <tbody>
                         <?php foreach ($items as $it): ?>
-                            <?php
-                            $defaultImage = $defaultFoodImages[(int)$it['id']]
-                                ?? $defaultFoodImagesByCategory[(int)$it['category_id']]
-                                ?? '';
-                            $imageUrl = !empty($it['image'])
-                                ? UPLOADS_URL . '/food/' . $it['image']
-                                : ($defaultImage ? ASSETS_URL . '/images/food/' . $defaultImage : '');
-                            ?>
+                            <?php $imageUrl = food_image_url($it); ?>
                             <tr>
                                 <td>
                                     <?php if ($imageUrl): ?>

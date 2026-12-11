@@ -117,24 +117,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'add_ingredient') {
         $itemId = (int)($_POST['item_id'] ?? 0);
         $qty    = (float)($_POST['quantity'] ?? 0);
-        $unit   = in_array($_POST['unit'] ?? '', INVENTORY_UNITS, true) ? $_POST['unit'] : '';
+        $unit   = '';
 
         if ($itemId <= 0) {
             $errors[] = 'Please select an inventory item.';
         } else {
-            $chk = $pdo->prepare('SELECT 1 FROM inventory_items WHERE id = ?');
+            $chk = $pdo->prepare('SELECT unit FROM inventory_items WHERE id = ?');
             $chk->execute([$itemId]);
-            if (!$chk->fetch()) {
+            $unit = $chk->fetchColumn();
+            if ($unit === false) {
                 $errors[] = 'Selected inventory item does not exist.';
             }
         }
         if ($qty <= 0) {
             $errors[] = 'Quantity must be greater than zero.';
         }
-        if ($unit === '') {
-            $errors[] = 'Please choose a unit.';
-        }
-
         if (!$errors) {
             try {
                 $pdo->beginTransaction();
@@ -262,7 +259,7 @@ require __DIR__ . '/../../includes/header.php';
                             <thead>
                                 <tr>
                                     <th>Inventory Item</th>
-                                    <th>Quantity</th>
+                                    <th>Quantity in Batch</th>
                                     <th>Current Stock</th>
                                     <th class="text-end" style="width:80px;">Remove</th>
                                 </tr>
@@ -271,7 +268,7 @@ require __DIR__ . '/../../includes/header.php';
                                 <?php foreach ($ingredients as $ing): ?>
                                     <tr>
                                         <td class="fw-600"><?php echo e($ing['item_name']); ?></td>
-                                        <td><?php echo e(rtrim(rtrim(number_format((float)$ing['quantity'], 3), '0'), '.')); ?> <?php echo e($ing['unit']); ?> <small class="text-muted">per serving</small></td>
+                                        <td><?php echo e(rtrim(rtrim(number_format((float)$ing['quantity'], 3), '0'), '.')); ?> <?php echo e($ing['unit']); ?> <small class="text-muted">per batch</small></td>
                                         <td>
                                             <?php
                                                 $stockNum = rtrim(rtrim(number_format((float)$ing['stock'], 3), '0'), '.');
@@ -318,22 +315,14 @@ require __DIR__ . '/../../includes/header.php';
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="col-md-3">
-                            <label class="form-label">Quantity <span class="required">*</span></label>
+                        <div class="col-md-6">
+                            <label class="form-label">Quantity used in one recipe batch <span class="required">*</span></label>
                             <input type="number" name="quantity" class="form-control"
                                    step="0.001" min="0.001"
                                    value="" placeholder="0.000" data-rules="required">
                         </div>
-                        <div class="col-md-3">
-                            <label class="form-label">Unit <span class="required">*</span></label>
-                            <select name="unit" class="form-select" data-rules="required">
-                                <option value="">—</option>
-                                <?php foreach (INVENTORY_UNITS as $u): ?>
-                                    <option value="<?php echo e($u); ?>"><?php echo e($u); ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
                     </div>
+                    <small class="text-muted">The inventory item’s unit is used automatically.</small>
 
                     <div class="mt-3">
                         <button type="submit" class="btn-crust"><i class="fa-solid fa-plus"></i> Add to Recipe</button>
@@ -355,7 +344,7 @@ require __DIR__ . '/../../includes/header.php';
                     <input type="number" name="yield" class="form-control"
                            step="0.001" min="0.001"
                            value="<?php echo e($recipe ? rtrim(rtrim(number_format((float)$recipe['yield'], 3), '0'), '.') : '1'); ?>">
-                    <small class="text-muted fs-7">Stock is deducted per order ÷ yield. Default is 1 serving per recipe.</small>
+                    <small class="text-muted fs-7">Deducted stock = batch ingredient quantity ÷ yield × ordered servings.</small>
                     <div class="mt-3">
                         <button type="submit" class="btn-crust-dark w-100"><i class="fa-solid fa-save"></i> Save Yield</button>
                     </div>

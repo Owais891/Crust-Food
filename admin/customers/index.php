@@ -51,7 +51,7 @@ $sql = "SELECT c.*,
             (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS orders_count,
             (SELECT COALESCE(SUM(o.total),0)
              FROM orders o
-             WHERE o.customer_id = c.id AND o.status IN ('completed','delivered')) AS total_spent,
+             WHERE o.customer_id = c.id AND o.status <> 'cancelled') AS total_spent,
             (SELECT MAX(o.created_at) FROM orders o WHERE o.customer_id = c.id) AS last_order_at
         FROM customers c
         WHERE $whereSql
@@ -64,10 +64,20 @@ $customers = $stmt->fetchAll();
 /* ----------------------------------------------------------------
  |  Stat cards
  +----------------------------------------------------------------*/
-$totalCustomers = count_rows('customers');
-$activeCount    = count_rows('customers', "status = 'active'");
-$newThisMonth   = (int)$pdo->query("SELECT COUNT(*) FROM customers WHERE MONTH(created_at) = MONTH(CURDATE()) AND YEAR(created_at) = YEAR(CURDATE())")->fetchColumn();
-$totalRevenue   = (float)$pdo->query("SELECT COALESCE(SUM(o.total),0) FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.status IN ('completed','delivered')")->fetchColumn();
+$stats = $pdo->query(
+    "SELECT COUNT(*) AS total_customers,
+            COALESCE(SUM(c.status = 'active'),0) AS active_customers,
+            COALESCE(SUM(c.created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')),0) AS new_this_month,
+            (SELECT COALESCE(SUM(o.total),0)
+             FROM orders o
+             JOIN customers rc ON rc.id = o.customer_id
+             WHERE o.status <> 'cancelled') AS total_revenue
+     FROM customers c"
+)->fetch();
+$totalCustomers = (int)$stats['total_customers'];
+$activeCount    = (int)$stats['active_customers'];
+$newThisMonth   = (int)$stats['new_this_month'];
+$totalRevenue   = (float)$stats['total_revenue'];
 
 $page_title = 'Customers';
 $active     = 'customers';

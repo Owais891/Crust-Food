@@ -19,7 +19,7 @@ function app_base_url()
               '/admin/orders', '/admin/kitchen', '/admin/tables', '/admin/customers',
               '/admin/payments', '/admin/inventory', '/admin/suppliers', '/admin/purchases',
               '/admin/employees', '/admin/expenses', '/admin/delivery', '/admin/reports',
-              '/admin/settings', '/admin', '/customer', '/auth', '/api/orders', '/api/menu',
+              '/admin/settings', '/admin', '/auth', '/api/orders',
               '/api/inventory', '/api/kitchen', '/api/payments', '/api'];
     foreach ($strip as $s) {
         if (substr($script, -strlen($s)) === $s) {

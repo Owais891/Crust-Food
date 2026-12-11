@@ -221,6 +221,7 @@
 }
 .admin-body .bg-yellow { color: var(--crust-black) !important; }
 .admin-body .stat-icon.bg-yellow-soft { background: rgba(245,196,0,.15); color: #b8860b; }
+.admin-body .bg-purple-soft { background: rgba(245,196,0,.15); color: #b8860b; }
 .admin-body .action-btn:hover,
 .admin-body .pagination-crust a:hover { color: var(--crust-black); }
 .admin-body .form-control:focus,

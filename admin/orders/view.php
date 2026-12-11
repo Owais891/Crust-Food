@@ -85,6 +85,9 @@ require __DIR__ . '/../../includes/header.php';
         <a href="<?php echo BASE_URL; ?>/admin/orders/print.php?id=<?php echo (int)$order['id']; ?>" target="_blank" class="btn-crust-dark">
             <i class="fa-solid fa-print"></i> Print
         </a>
+        <a href="<?php echo BASE_URL; ?>/admin/kitchen/ticket.php?id=<?php echo (int)$order['id']; ?>" target="_blank" rel="noopener noreferrer" class="btn-outline-crust">
+            <i class="fa-solid fa-utensils"></i> Kitchen Ticket
+        </a>
     </div>
 </div>
 

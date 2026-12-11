@@ -115,5 +115,8 @@ $restaurantPh   = setting('restaurant_phone', '');
         </p>
     </div>
 </div>
+<?php if (($_GET['auto'] ?? '') === '1'): ?>
+    <script>window.addEventListener('load', function () { window.print(); });</script>
+<?php endif; ?>
 </body>
 </html>

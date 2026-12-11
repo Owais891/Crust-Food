@@ -36,17 +36,6 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $categories = $stmt->fetchAll();
 
-$defaultCategoryImages = [
-    'burgers'          => 'burger-classic.jpg',
-    'pizza'             => 'pizza-cheese.jpg',
-    'zinger'            => 'burger-zinger.jpg',
-    'fried chicken'     => 'fried-chicken.jpg',
-    'fries'             => 'fries.jpg',
-    'snacks'            => 'chicken-nuggets.jpg',
-    'drinks'            => 'soft-drink.jpg',
-    'deals and combos'  => 'meal-combo.jpg',
-];
-
 $totalCategories = count_rows('categories');
 $activeCount     = count_rows('categories', "status = 'active'");
 $inactiveCount   = count_rows('categories', "status = 'inactive'");
@@ -142,12 +131,7 @@ require __DIR__ . '/../../includes/header.php';
                     </thead>
                     <tbody>
                         <?php foreach ($categories as $i => $cat): ?>
-                            <?php
-                            $defaultImage = $defaultCategoryImages[mb_strtolower(trim($cat['name']))] ?? '';
-                            $imageUrl = !empty($cat['image'])
-                                ? UPLOADS_URL . '/categories/' . $cat['image']
-                                : ($defaultImage ? ASSETS_URL . '/images/food/' . $defaultImage : '');
-                            ?>
+                            <?php $imageUrl = category_image_url($cat); ?>
                             <tr>
                                 <td><?php echo $i + 1; ?></td>
                                 <td>

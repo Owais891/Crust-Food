@@ -29,7 +29,7 @@ $aggStmt = $pdo->prepare(
             COALESCE(SUM(total),0) AS total_spent,
             MAX(created_at) AS last_order_at
      FROM orders
-     WHERE customer_id = ? AND status IN ('completed','delivered')"
+     WHERE customer_id = ? AND status <> 'cancelled'"
 );
 $aggStmt->execute([$id]);
 $agg = $aggStmt->fetch();

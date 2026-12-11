@@ -21,12 +21,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $order_type   = $_POST['order_type'] ?? 'dine_in';
     $table_id     = $_POST['table_id'] ?? null;
+    $customerId   = (int)($_POST['customer_id'] ?? 0);
     $customerName = trim($_POST['customer_name'] ?? '');
     $customerPh   = trim($_POST['customer_phone'] ?? '');
     $address      = trim($_POST['delivery_address'] ?? '');
     $instructions = trim($_POST['special_instructions'] ?? '');
     $payMethod    = $_POST['payment_method'] ?? 'cash';
+    $paymentReference = trim($_POST['payment_reference'] ?? '');
     $foodIds      = $_POST['food_id'] ?? [];
+    $sizeIds      = $_POST['size_id'] ?? [];
     $qtys         = $_POST['quantity'] ?? [];
     $notes        = $_POST['item_notes'] ?? [];
 
@@ -39,6 +42,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!in_array($payMethod, PAYMENT_METHODS, true)) {
         $payMethod = 'cash';
     }
+    if ($payMethod !== 'cash' && $paymentReference === '') {
+        set_flash('error', 'Enter a transaction or reference number for the selected payment method.');
+        redirect(BASE_URL . '/admin/orders/create.php');
+    }
+
+    if ($customerId > 0) {
+        $customerStmt = $pdo->prepare("SELECT id, name, phone FROM customers WHERE id = ? AND status = 'active'");
+        $customerStmt->execute([$customerId]);
+        $selectedCustomer = $customerStmt->fetch();
+        if (!$selectedCustomer) {
+            set_flash('error', 'Selected customer was not found or is inactive.');
+            redirect(BASE_URL . '/admin/orders/create.php');
+        }
+        $customerName = $selectedCustomer['name'];
+        $customerPh = $selectedCustomer['phone'];
+    } elseif (($customerName === '') !== ($customerPh === '')) {
+        set_flash('error', 'Enter both the customer name and phone, or leave both blank for an anonymous walk-in.');
+        redirect(BASE_URL . '/admin/orders/create.php');
+    }
+
+    if (mb_strlen($customerName) > 120 || mb_strlen($customerPh) > 30) {
+        set_flash('error', 'Customer name or phone is too long.');
+        redirect(BASE_URL . '/admin/orders/create.php');
+    }
 
     // Need at least one item with qty > 0
     $cart = [];
@@ -48,6 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($fid && $qty > 0) {
                 $cart[] = [
                     'food_id' => (int)$fid,
+                    'size_id' => (int)($sizeIds[$i] ?? 0),
                     'qty'     => $qty,
                     'notes'   => trim($notes[$i] ?? ''),
                 ];
@@ -73,9 +101,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // Validate every food id is real
-    $idList = implode(',', array_fill(0, count($cart), '?'));
+    $requestedFoodIds = array_values(array_unique(array_column($cart, 'food_id')));
+    $idList = implode(',', array_fill(0, count($requestedFoodIds), '?'));
     $checkStmt = $pdo->prepare("SELECT id, name, price FROM food_items WHERE id IN ($idList) AND is_active = 1 AND is_available = 1");
-    $checkStmt->execute(array_column($cart, 'food_id'));
+    $checkStmt->execute($requestedFoodIds);
     $foodMap = [];
     foreach ($checkStmt->fetchAll() as $f) {
         $foodMap[$f['id']] = $f;
@@ -85,11 +114,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect(BASE_URL . '/admin/orders/create.php');
     }
 
+    $sizeOptionsByFood = [];
+    $sizeStmt = $pdo->prepare(
+        "SELECT food_id, id, size_name, price
+         FROM food_item_sizes
+         WHERE is_available = 1 AND food_id IN ($idList)
+         ORDER BY sort_order, id"
+    );
+    $sizeStmt->execute($requestedFoodIds);
+    foreach ($sizeStmt->fetchAll() as $size) {
+        $sizeOptionsByFood[(int)$size['food_id']][(int)$size['id']] = $size;
+    }
+
+    foreach ($cart as &$cartItem) {
+        $foodId = $cartItem['food_id'];
+        $sizeOptions = $sizeOptionsByFood[$foodId] ?? [];
+        if ($cartItem['size_id'] > 0) {
+            $selectedSize = $sizeOptions[$cartItem['size_id']] ?? null;
+            if (!$selectedSize) {
+                set_flash('error', 'A selected size is no longer available.');
+                redirect(BASE_URL . '/admin/orders/create.php');
+            }
+            $cartItem['price'] = (float)$selectedSize['price'];
+            $cartItem['size_name'] = $selectedSize['size_name'];
+        } elseif ($sizeOptions) {
+            set_flash('error', 'Choose an available size for each size-priced item.');
+            redirect(BASE_URL . '/admin/orders/create.php');
+        } else {
+            $cartItem['price'] = (float)$foodMap[$foodId]['price'];
+            $cartItem['size_name'] = '';
+        }
+    }
+    unset($cartItem);
+
     /* Compute totals (server-side, authoritative) */
     $subtotal = 0.0;
     foreach ($cart as $c) {
-        $price = (float)$foodMap[$c['food_id']]['price'];
-        $subtotal += $price * $c['qty'];
+        $subtotal += $c['price'] * $c['qty'];
     }
 
     $deliveryCharge = 0.0;
@@ -100,10 +161,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $total = $subtotal + $deliveryCharge;
 
     $orderNumber = generate_order_number();
+    $paymentNumber = generate_payment_number();
 
     /* Insert order */
     try {
         $pdo->beginTransaction();
+
+        if ($customerId === 0 && $customerName !== '' && $customerPh !== '') {
+            $generatedPassword = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
+            $customerInsert = $pdo->prepare(
+                "INSERT INTO customers (name, email, phone, password, status, created_at, updated_at)
+                 VALUES (?, NULL, ?, ?, 'active', NOW(), NOW())"
+            );
+            $customerInsert->execute([$customerName, $customerPh, $generatedPassword]);
+            $customerId = (int)$pdo->lastInsertId();
+        }
 
         $insOrder = $pdo->prepare(
             "INSERT INTO orders
@@ -112,10 +184,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  subtotal, discount, discount_type, tax, total,
                  payment_method, payment_status, status, special_instructions,
                  inventory_deducted, created_by, created_at)
-             VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, 0, 'fixed', 0, ?, ?, 'pending', 'pending', ?, 0, ?, NOW())"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?,              ?, ?, 0, 'fixed', 0, ?, ?, 'paid', 'confirmed', ?, 0, ?, NOW())"
         );
         $insOrder->execute([
             $orderNumber,
+            $customerId ?: null,
             $customerName !== '' ? $customerName : null,
             $customerPh   !== '' ? $customerPh   : null,
             $order_type,
@@ -136,22 +209,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              VALUES (?, ?, ?, ?, ?, ?, ?)"
         );
         foreach ($cart as $c) {
-            $price = (float)$foodMap[$c['food_id']]['price'];
+            $itemNotes = [];
+            if ($c['size_name'] !== '') {
+                $itemNotes[] = 'Size: ' . $c['size_name'];
+            }
+            if ($c['notes'] !== '') {
+                $itemNotes[] = $c['notes'];
+            }
             $insItem->execute([
                 $newOrderId,
                 $c['food_id'],
                 $foodMap[$c['food_id']]['name'],
-                $price,
+                $c['price'],
                 $c['qty'],
-                $price * $c['qty'],
-                $c['notes'] !== '' ? $c['notes'] : null,
+                $c['price'] * $c['qty'],
+                $itemNotes ? implode(' | ', $itemNotes) : null,
             ]);
         }
+
+        $pdo->prepare(
+            "INSERT INTO payments
+                (payment_number, order_id, amount, method, status, reference, received_by, created_at)
+             VALUES (?, ?, ?, ?, 'paid', ?, ?, NOW())"
+        )->execute([
+            $paymentNumber,
+            $newOrderId,
+            $total,
+            $payMethod,
+            $paymentReference !== '' ? $paymentReference : null,
+            $_SESSION['user_id'] ?? null,
+        ]);
 
         // Initial status history
         $pdo->prepare(
             "INSERT INTO order_status_history (order_id, status, note, changed_by, created_at)
-             VALUES (?, 'pending', 'Order created', ?, NOW())"
+             VALUES (?, 'confirmed', 'Order placed and sent to kitchen', ?, NOW())"
         )->execute([$newOrderId, $_SESSION['user_id'] ?? null]);
 
         if ($order_type === 'delivery') {
@@ -176,8 +268,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     log_activity('create', 'orders', "Created order $orderNumber (total {$total})");
-    set_flash('success', "Order {$orderNumber} created successfully.");
-    redirect(BASE_URL . '/admin/orders/view.php?id=' . $newOrderId);
+    set_flash('success', "Order {$orderNumber} paid and sent to the kitchen.");
+    redirect(BASE_URL . '/admin/orders/print.php?id=' . $newOrderId . '&auto=1');
 }
 
 /* ----------------------------------------------------------------
@@ -186,6 +278,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $categories = $pdo->query("SELECT * FROM categories WHERE status = 'active' ORDER BY sort_order, name")->fetchAll();
 $foods      = $pdo->query("SELECT id, category_id, name, description, price, image, is_available FROM food_items WHERE is_active = 1 ORDER BY name")->fetchAll();
 $tables     = $pdo->query("SELECT * FROM tables WHERE status = 'available' ORDER BY table_number")->fetchAll();
+$customers  = $pdo->query("SELECT id, name, phone FROM customers WHERE status = 'active' ORDER BY name")->fetchAll();
+$sizeOptionsByFood = [];
+if ($foods) {
+    $foodIds = array_map(function ($food) { return (int)$food['id']; }, $foods);
+    $placeholders = implode(',', array_fill(0, count($foodIds), '?'));
+    $sizeStmt = $pdo->prepare(
+        "SELECT food_id, id, size_name, price
+         FROM food_item_sizes
+         WHERE is_available = 1 AND food_id IN ($placeholders)
+         ORDER BY sort_order, id"
+    );
+    $sizeStmt->execute($foodIds);
+    foreach ($sizeStmt->fetchAll() as $size) {
+        $sizeOptionsByFood[(int)$size['food_id']][] = $size;
+    }
+}
 
 $deliveryCharge = (float)setting('delivery_charge', 0);
 
@@ -211,9 +319,10 @@ require __DIR__ . '/../../includes/header.php';
         <div class="col-lg-7">
             <div class="crust-card">
                 <div class="card-header">
-                    <h5><i class="fa-solid fa-utensils text-warning me-2"></i>Select Items</h5>
+                    <h5><i class="fa-solid fa-utensils text-warning me-2"></i>Customer Menu</h5>
                 </div>
                 <div class="card-body">
+                    <p class="text-muted">Select the items the customer requests. Placing the order sends it to the kitchen.</p>
                     <!-- Category tabs -->
                     <div class="crust-tabs" id="catTabs">
                         <a href="#" data-cat="0" class="active">All</a>
@@ -224,6 +333,10 @@ require __DIR__ . '/../../includes/header.php';
 
                     <div class="row g-2" id="foodGrid">
                         <?php foreach ($foods as $f): ?>
+                            <?php
+                            $itemSizes = $sizeOptionsByFood[(int)$f['id']] ?? [];
+                            $startingPrice = $itemSizes ? (float)$itemSizes[0]['price'] : (float)$f['price'];
+                            ?>
                             <div class="col-md-6 col-xl-4 food-item" data-cat="<?php echo (int)$f['category_id']; ?>"
                                  data-id="<?php echo (int)$f['id']; ?>"
                                  data-name="<?php echo e($f['name']); ?>"
@@ -238,7 +351,20 @@ require __DIR__ . '/../../includes/header.php';
                                     <?php endif; ?>
                                     <div class="flex-grow-1 min-w-0">
                                         <div class="fw-600 text-truncate" style="font-size:13px;"><?php echo e($f['name']); ?></div>
-                                        <div class="text-warning fw-700" style="font-size:13px;"><?php echo money($f['price']); ?></div>
+                                        <div class="text-warning fw-700" style="font-size:13px;"><?php echo $itemSizes ? 'From ' : ''; ?><?php echo money($startingPrice); ?></div>
+                                        <?php if ($itemSizes): ?>
+                                            <select class="form-select form-select-sm food-size-select mt-1"
+                                                    aria-label="Size for <?php echo e($f['name']); ?>">
+                                                <?php foreach ($itemSizes as $index => $size): ?>
+                                                    <option value="<?php echo (int)$size['id']; ?>"
+                                                            data-size-name="<?php echo e($size['size_name']); ?>"
+                                                            data-price="<?php echo (float)$size['price']; ?>"
+                                                            <?php echo $index === 0 ? 'selected' : ''; ?>>
+                                                        <?php echo e($size['size_name']); ?> · <?php echo e(money($size['price'])); ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        <?php endif; ?>
                                     </div>
                                     <button type="button" class="btn btn-sm btn-crust add-btn" <?php echo $f['is_available'] ? '' : 'disabled'; ?>>
                                         <i class="fa-solid fa-plus"></i>
@@ -290,14 +416,28 @@ require __DIR__ . '/../../includes/header.php';
                         <textarea name="delivery_address" class="form-control" rows="2" placeholder="Full delivery address"></textarea>
                     </div>
 
+                    <div class="mb-3">
+                        <label class="form-label" for="customerSelect">Existing Customer</label>
+                        <select name="customer_id" id="customerSelect" class="form-select">
+                            <option value="">New customer / walk-in</option>
+                            <?php foreach ($customers as $customer): ?>
+                                <option value="<?php echo (int)$customer['id']; ?>"
+                                        data-name="<?php echo e($customer['name']); ?>"
+                                        data-phone="<?php echo e($customer['phone']); ?>">
+                                    <?php echo e($customer['name']); ?> · <?php echo e($customer['phone']); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <small class="text-muted">Select an existing customer, or enter name and phone below to create a record.</small>
+                    </div>
                     <div class="row g-2">
                         <div class="col-md-6">
-                            <label class="form-label">Customer Name</label>
-                            <input type="text" name="customer_name" class="form-control" placeholder="Walk-in / name">
+                            <label class="form-label" for="customerName">Customer Name</label>
+                            <input type="text" id="customerName" name="customer_name" class="form-control" maxlength="120" placeholder="Name (optional for anonymous walk-in)">
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Customer Phone</label>
-                            <input type="text" name="customer_phone" class="form-control" placeholder="03xx-xxxxxxx">
+                            <label class="form-label" for="customerPhone">Customer Phone</label>
+                            <input type="text" id="customerPhone" name="customer_phone" class="form-control" maxlength="30" placeholder="03xx-xxxxxxx">
                         </div>
                     </div>
 
@@ -309,11 +449,19 @@ require __DIR__ . '/../../includes/header.php';
                     <hr>
                     <div class="mt-3">
                         <label class="form-label">Payment Method</label>
-                        <select name="payment_method" class="form-select">
+                        <select name="payment_method" id="paymentMethod" class="form-select">
                             <?php foreach (PAYMENT_METHODS as $m): ?>
                                 <option value="<?php echo e($m); ?>"><?php echo e(PAYMENT_METHOD_LABELS[$m]); ?></option>
                             <?php endforeach; ?>
                         </select>
+                    </div>
+                    <div class="mt-3" id="paymentReferenceField" style="display:none;">
+                        <label class="form-label" for="paymentReference">
+                            Transaction / Reference Number <span class="required">*</span>
+                        </label>
+                        <input type="text" name="payment_reference" id="paymentReference"
+                               class="form-control" maxlength="150"
+                               placeholder="Enter the payment reference">
                     </div>
                 </div>
             </div>
@@ -344,7 +492,7 @@ require __DIR__ . '/../../includes/header.php';
             </div>
 
             <button type="submit" class="btn-crust w-100" id="submitBtn" disabled>
-                <i class="fa-solid fa-check"></i> Place Order
+                <i class="fa-solid fa-print"></i> Pay, Place Order &amp; Print Receipt
             </button>
         </div>
     </div>
@@ -353,8 +501,30 @@ require __DIR__ . '/../../includes/header.php';
 <script>
 const DELIVERY_CHG   = <?php echo json_encode($deliveryCharge); ?>;
 const CURRENCY       = <?php echo json_encode(setting('currency_symbol', 'Rs ')); ?>;
+const customerSelect = document.getElementById('customerSelect');
+const customerNameInput = document.getElementById('customerName');
+const customerPhoneInput = document.getElementById('customerPhone');
+const paymentMethod = document.getElementById('paymentMethod');
+const paymentReferenceField = document.getElementById('paymentReferenceField');
+const paymentReference = document.getElementById('paymentReference');
 
-let cart = []; // {id, name, price, qty, notes}
+customerSelect.addEventListener('change', () => {
+    const option = customerSelect.options[customerSelect.selectedIndex];
+    const hasExistingCustomer = customerSelect.value !== '';
+    customerNameInput.value = hasExistingCustomer ? option.dataset.name : '';
+    customerPhoneInput.value = hasExistingCustomer ? option.dataset.phone : '';
+    customerNameInput.readOnly = hasExistingCustomer;
+    customerPhoneInput.readOnly = hasExistingCustomer;
+});
+
+paymentMethod.addEventListener('change', () => {
+    const requiresReference = paymentMethod.value !== 'cash';
+    paymentReferenceField.style.display = requiresReference ? 'block' : 'none';
+    paymentReference.required = requiresReference;
+    if (!requiresReference) paymentReference.value = '';
+});
+
+let cart = []; // {id, sizeId, sizeName, name, price, qty, notes}
 
 const cartList      = document.getElementById('cartList');
 const cartCount     = document.getElementById('cartCount');
@@ -384,12 +554,16 @@ document.querySelectorAll('.add-btn').forEach(btn => {
         const wrapper = btn.closest('.food-item');
         const id    = parseInt(wrapper.dataset.id);
         const name  = wrapper.dataset.name;
-        const price = parseFloat(wrapper.dataset.price);
-        const found = cart.find(c => c.id === id);
+        const sizeSelect = wrapper.querySelector('.food-size-select');
+        const size = sizeSelect ? sizeSelect.options[sizeSelect.selectedIndex] : null;
+        const sizeId = size ? parseInt(size.value) : 0;
+        const sizeName = size ? size.dataset.sizeName : '';
+        const price = size ? parseFloat(size.dataset.price) : parseFloat(wrapper.dataset.price);
+        const found = cart.find(c => c.id === id && c.sizeId === sizeId);
         if (found) {
             found.qty++;
         } else {
-            cart.push({id, name, price, qty: 1, notes: ''});
+            cart.push({id, sizeId, sizeName, name, price, qty: 1, notes: ''});
         }
         renderCart();
     });
@@ -404,7 +578,7 @@ function renderCart() {
         cartList.innerHTML = cart.map((c, i) => `
             <div class="d-flex gap-2 align-items-center border-bottom pb-2 mb-2">
                 <div class="flex-grow-1">
-                    <div class="fw-600" style="font-size:13px;">${escapeHtml(c.name)}</div>
+                    <div class="fw-600" style="font-size:13px;">${escapeHtml(c.name)}${c.sizeName ? ' · ' + escapeHtml(c.sizeName) : ''}</div>
                     <small class="text-muted">${CURRENCY}${c.price.toFixed(0)} x ${c.qty} = ${CURRENCY}${(c.price * c.qty).toFixed(0)}</small>
                     <input type="text" class="form-control form-control-sm mt-1" placeholder="Notes (optional)" value="${escapeAttr(c.notes)}" data-idx="${i}" data-field="notes">
                 </div>
@@ -483,6 +657,10 @@ orderForm.addEventListener('submit', e => {
         const q = document.createElement('input');
         q.type = 'hidden'; q.name = 'quantity[]'; q.value = c.qty; q.classList.add('cart-hidden');
         orderForm.appendChild(q);
+
+        const s = document.createElement('input');
+        s.type = 'hidden'; s.name = 'size_id[]'; s.value = c.sizeId; s.classList.add('cart-hidden');
+        orderForm.appendChild(s);
 
         const n = document.createElement('input');
         n.type = 'hidden'; n.name = 'item_notes[]'; n.value = c.notes; n.classList.add('cart-hidden');

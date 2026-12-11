@@ -203,6 +203,93 @@ function is_bundled_food_image($filename)
     ], true);
 }
 
+/** Get the bundled thumbnail filename for a known category name. */
+function default_category_image_filename($categoryName)
+{
+    static $images = [
+        'burgers' => 'burger-classic.jpg',
+        'pizza' => 'pizza-cheese.jpg',
+        'zinger' => 'burger-zinger.jpg',
+        'fried chicken' => 'fried-chicken.jpg',
+        'fries' => 'fries.jpg',
+        'snacks' => 'chicken-nuggets.jpg',
+        'drinks' => 'soft-drink.jpg',
+        'deals and combos' => 'meal-combo.jpg',
+    ];
+
+    $name = trim((string)$categoryName);
+    $key = function_exists('mb_strtolower') ? mb_strtolower($name) : strtolower($name);
+    return $images[$key] ?? '';
+}
+
+/** Get a bundled food thumbnail filename by food ID or category ID. */
+function default_food_image_filename($foodId, $categoryId = 0)
+{
+    static $imagesByFood = [
+        1 => 'burger-classic.jpg',
+        2 => 'burger-chicken.jpg',
+        3 => 'burger-double.jpg',
+        4 => 'pizza-cheese.jpg',
+        5 => 'pizza-pepperoni.jpg',
+        6 => 'pizza-bbq.jpg',
+        7 => 'burger-zinger.jpg',
+        8 => 'meal-combo.jpg',
+        9 => 'fried-chicken.jpg',
+        10 => 'fried-chicken-wings.jpg',
+        11 => 'fries.jpg',
+        12 => 'loaded-fries.jpg',
+        13 => 'chicken-nuggets.jpg',
+        14 => 'soft-drink.jpg',
+        15 => 'water-bottle.jpg',
+        16 => 'meal-combo.jpg',
+        17 => 'burger-double.jpg',
+        18 => 'fried-chicken.jpg',
+    ];
+    static $imagesByCategory = [
+        1 => 'burger-classic.jpg',
+        2 => 'pizza-cheese.jpg',
+        3 => 'burger-zinger.jpg',
+        4 => 'fried-chicken.jpg',
+        5 => 'fries.jpg',
+        6 => 'chicken-nuggets.jpg',
+        7 => 'soft-drink.jpg',
+        8 => 'meal-combo.jpg',
+    ];
+
+    return $imagesByFood[(int)$foodId] ?? $imagesByCategory[(int)$categoryId] ?? '';
+}
+
+/** Resolve a food photo URL, preferring a valid uploaded image. */
+function food_image_url(array $food)
+{
+    $image = basename((string)($food['image'] ?? $food['food_image'] ?? ''));
+    if ($image !== '') {
+        if (is_file(ROOT_PATH . '/uploads/food/' . $image)) {
+            return UPLOADS_URL . '/food/' . $image;
+        }
+        if (is_file(ROOT_PATH . '/assets/images/food/' . $image)) {
+            return ASSETS_URL . '/images/food/' . $image;
+        }
+    }
+
+    $foodId = (int)($food['food_id'] ?? $food['id'] ?? 0);
+    $categoryId = (int)($food['category_id'] ?? 0);
+    $defaultImage = default_food_image_filename($foodId, $categoryId);
+    return $defaultImage !== '' ? ASSETS_URL . '/images/food/' . $defaultImage : '';
+}
+
+/** Resolve a category photo URL, preferring a valid uploaded image. */
+function category_image_url(array $category)
+{
+    $image = basename((string)($category['image'] ?? ''));
+    if ($image !== '' && is_file(ROOT_PATH . '/uploads/categories/' . $image)) {
+        return UPLOADS_URL . '/categories/' . $image;
+    }
+
+    $defaultImage = default_category_image_filename($category['name'] ?? '');
+    return $defaultImage !== '' ? ASSETS_URL . '/images/food/' . $defaultImage : '';
+}
+
 /** Parse admin-entered size lines in "Name: price" format. */
 function parse_food_sizes($value, &$error = null)
 {
@@ -261,11 +348,6 @@ function is_logged_in()
     return !empty($_SESSION['user_id']);
 }
 
-function is_customer_logged_in()
-{
-    return !empty($_SESSION['customer_id']);
-}
-
 function current_user()
 {
     if (!is_logged_in()) return null;
@@ -279,18 +361,6 @@ function current_user()
         $user = $stmt->fetch() ?: null;
     }
     return $user;
-}
-
-function current_customer()
-{
-    if (!is_customer_logged_in()) return null;
-    static $c = null;
-    if ($c === null) {
-        $stmt = db()->prepare('SELECT * FROM customers WHERE id = ?');
-        $stmt->execute([$_SESSION['customer_id']]);
-        $c = $stmt->fetch() ?: null;
-    }
-    return $c;
 }
 
 function current_role()

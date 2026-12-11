@@ -61,6 +61,16 @@ if (!$order) {
     redirect(BASE_URL . '/admin/delivery/view.php?id=' . $deliveryId);
 }
 
+if (in_array($status, ['picked_up', 'on_the_way'], true)
+    && !in_array($order['status'], ['ready', 'out_for_delivery'], true)) {
+    set_flash('error', 'The order must be marked ready by the kitchen before rider pickup.');
+    redirect(BASE_URL . '/admin/delivery/view.php?id=' . $deliveryId);
+}
+if ($status === 'delivered' && $order['status'] !== 'out_for_delivery') {
+    set_flash('error', 'The order must be picked up and marked out for delivery first.');
+    redirect(BASE_URL . '/admin/delivery/view.php?id=' . $deliveryId);
+}
+
 if ($status === 'delivered' && (int)$order['inventory_deducted'] === 0) {
     $inventoryResult = deduct_inventory_for_order((int)$order['id']);
     if (!$inventoryResult['success']) {
@@ -108,7 +118,21 @@ try {
         $note !== '' ? $note : null,
     ]);
 
-    // Update linked order if delivered or failed
+    // Rider pickup sends the prepared order out for delivery.
+    if (in_array($status, ['picked_up', 'on_the_way'], true) && $order['status'] === 'ready') {
+        $pdo->prepare("UPDATE orders SET status = 'out_for_delivery', updated_at = NOW() WHERE id = ?")
+            ->execute([$order['id']]);
+        $pdo->prepare(
+            "INSERT INTO order_status_history (order_id, status, note, changed_by, created_at)
+             VALUES (?, 'out_for_delivery', ?, ?, NOW())"
+        )->execute([
+            $order['id'],
+            'Order picked up by delivery rider',
+            $_SESSION['user_id'] ?? null,
+        ]);
+    }
+
+    // Update linked order when the delivery is completed or failed.
     if ($status === 'delivered') {
         $pdo->prepare("UPDATE orders SET status = 'delivered', updated_at = NOW() WHERE id = ?")
             ->execute([$order['id']]);

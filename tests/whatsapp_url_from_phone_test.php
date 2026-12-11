@@ -1,5 +1,5 @@
 <?php
-$_SERVER['SCRIPT_NAME'] = '/crust-food/customer/contact.php';
+$_SERVER['SCRIPT_NAME'] = '/crust-food/admin/settings/index.php';
 $_SERVER['HTTP_HOST'] = 'localhost';
 
 require_once __DIR__ . '/../config/app.php';
