@@ -170,6 +170,33 @@ function money($amount)
     return $symbol . number_format((float)$amount, 0, '.', ',');
 }
 
+/** Calculate and validate an order discount applied to the item subtotal. */
+function calculate_order_discount($subtotal, $value, $type)
+{
+    if (!is_numeric($subtotal) || !is_numeric($value) || !in_array($type, ['fixed', 'percent'], true)) {
+        throw new InvalidArgumentException('Enter a valid discount amount or percentage.');
+    }
+
+    $subtotal = round((float)$subtotal, 2);
+    $value = (float)$value;
+    if ($subtotal < 0 || $value < 0 || abs($value - round($value, 2)) > 0.000001) {
+        throw new InvalidArgumentException('Discount must be a non-negative amount with at most two decimal places.');
+    }
+
+    if ($type === 'percent') {
+        if ($value > 100) {
+            throw new InvalidArgumentException('Percentage discount cannot exceed 100%.');
+        }
+        return round($subtotal * $value / 100, 2);
+    }
+
+    if ($value > $subtotal) {
+        throw new InvalidArgumentException('A fixed discount cannot be greater than the order subtotal.');
+    }
+
+    return round($value, 2);
+}
+
 /** Parse a cart key into its food and optional size IDs. */
 function parse_cart_key($key)
 {

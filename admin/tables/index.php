@@ -30,6 +30,23 @@ $whereSql = $where ? implode(' AND ', $where) : '1=1';
 $stmt = $pdo->prepare("SELECT * FROM tables WHERE $whereSql ORDER BY table_number ASC");
 $stmt->execute($params);
 $tables = $stmt->fetchAll();
+$tablesByCapacity = [2 => [], 4 => [], 6 => [], 'other' => []];
+foreach ($tables as $table) {
+    $capacity = (int)$table['capacity'];
+    if (isset($tablesByCapacity[$capacity])) {
+        $tablesByCapacity[$capacity][] = $table;
+    } else {
+        $tablesByCapacity['other'][] = $table;
+    }
+}
+$floorPlanGroups = [
+    ['position' => 'Left side', 'capacity' => 2, 'tables' => $tablesByCapacity[2]],
+    ['position' => 'Middle', 'capacity' => 6, 'tables' => $tablesByCapacity[6]],
+    ['position' => 'Right side', 'capacity' => 4, 'tables' => $tablesByCapacity[4]],
+];
+if ($tablesByCapacity['other']) {
+    $floorPlanGroups[] = ['position' => 'Other capacities', 'capacity' => null, 'tables' => $tablesByCapacity['other']];
+}
 
 // ---- Stat counts (always reflect ALL tables, not filtered) ----
 $countAvailable = count_rows('tables', "status = 'available'");
@@ -37,6 +54,12 @@ $countOccupied  = count_rows('tables', "status = 'occupied'");
 $countReserved  = count_rows('tables', "status = 'reserved'");
 $countCleaning  = count_rows('tables', "status = 'cleaning'");
 $totalTables    = count_rows('tables');
+$capacitySummary = $pdo->query(
+    "SELECT capacity, COUNT(*) AS table_count
+     FROM tables
+     GROUP BY capacity
+     ORDER BY capacity"
+)->fetchAll();
 
 // Status -> badge color map
 $statusColors = [
@@ -88,6 +111,27 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 </div>
 
+<div class="crust-card mb-4">
+    <div class="card-header">
+        <h5><i class="fa-solid fa-users me-2 text-warning"></i>Seating Capacity</h5>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <?php foreach ($capacitySummary as $capacityGroup): ?>
+                <div class="col-sm-6 col-lg-4">
+                    <div class="stat-card">
+                        <div class="stat-icon bg-yellow-soft"><i class="fa-solid fa-chair"></i></div>
+                        <div class="stat-info">
+                            <p class="stat-value"><?php echo (int)$capacityGroup['table_count']; ?></p>
+                            <p class="stat-label"><?php echo (int)$capacityGroup['capacity']; ?>-person tables</p>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</div>
+
 <!-- Filter bar -->
 <div class="crust-card mb-4">
     <div class="card-body">
@@ -132,19 +176,36 @@ require __DIR__ . '/../../includes/header.php';
                 <a href="<?php echo BASE_URL; ?>/admin/tables/create.php" class="btn-crust mt-2"><i class="fa-solid fa-plus"></i> Add Table</a>
             </div>
         <?php else: ?>
-            <div class="tables-grid">
-                <?php foreach ($tables as $t): ?>
-                    <a href="<?php echo BASE_URL; ?>/admin/tables/edit.php?id=<?php echo (int)$t['id']; ?>"
-                       class="table-tile status-<?php echo e($t['status']); ?> text-decoration-none">
-                        <div class="table-num"><?php echo e($t['table_number']); ?></div>
-                        <div class="table-cap">
-                            <i class="fa-solid fa-user-group me-1"></i><?php echo (int)$t['capacity']; ?> seats
-                            <?php if (!empty($t['location'])): ?> &middot; <?php echo e($t['location']); ?><?php endif; ?>
-                        </div>
-                        <span class="badge-status badge-<?php echo e($statusColors[$t['status']] ?? 'secondary'); ?>">
-                            <?php echo e(TABLE_STATUS_LABELS[$t['status']] ?? $t['status']); ?>
-                        </span>
-                    </a>
+            <div class="row g-4">
+                <?php foreach ($floorPlanGroups as $group): ?>
+                    <div class="col-lg-4 <?php echo $group['capacity'] === 6 ? 'd-flex flex-column justify-content-center' : ''; ?>">
+                        <h6 class="text-center mb-3">
+                            <?php echo e($group['position']); ?>
+                            <?php if ($group['capacity'] !== null): ?>
+                                · <?php echo (int)$group['capacity']; ?> persons
+                            <?php endif; ?>
+                            <span class="text-muted">(<?php echo count($group['tables']); ?>)</span>
+                        </h6>
+                        <?php if ($group['tables']): ?>
+                            <div class="tables-grid" <?php echo $group['capacity'] === 6 ? 'style="max-width:220px;margin:0 auto;grid-template-columns:minmax(180px,1fr);"' : ''; ?>>
+                                <?php foreach ($group['tables'] as $t): ?>
+                                    <a href="<?php echo BASE_URL; ?>/admin/tables/edit.php?id=<?php echo (int)$t['id']; ?>"
+                                       class="table-tile status-<?php echo e($t['status']); ?> text-decoration-none">
+                                        <div class="table-num"><?php echo e($t['table_number']); ?></div>
+                                        <div class="table-cap">
+                                            <i class="fa-solid fa-user-group me-1"></i><?php echo (int)$t['capacity']; ?> seats
+                                            <?php if (!empty($t['location'])): ?> &middot; <?php echo e($t['location']); ?><?php endif; ?>
+                                        </div>
+                                        <span class="badge-status badge-<?php echo e($statusColors[$t['status']] ?? 'secondary'); ?>">
+                                            <?php echo e(TABLE_STATUS_LABELS[$t['status']] ?? $t['status']); ?>
+                                        </span>
+                                    </a>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php else: ?>
+                            <p class="text-center text-muted">No matching tables.</p>
+                        <?php endif; ?>
+                    </div>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>

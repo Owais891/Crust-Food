@@ -704,9 +704,10 @@ INSERT INTO `tables` (`id`,`table_number`,`capacity`,`location`,`status`) VALUES
 (3,'T-03',4,'Main Hall','available'),
 (4,'T-04',6,'Family Area','available'),
 (5,'T-05',2,'Window Side','available'),
-(6,'T-06',8,'Party Area','available'),
+(6,'T-06',4,'Party Area','available'),
 (7,'T-07',4,'Balcony','available'),
-(8,'T-08',2,'Window Side','available');
+(8,'T-08',2,'Window Side','available'),
+(9,'T-09',2,'Window Side','available');
 
 -- ---- INVENTORY CATEGORIES ----
 INSERT INTO `inventory_categories` (`id`,`name`,`description`) VALUES
@@ -758,6 +759,17 @@ INSERT INTO `food_items` (`category_id`,`name`,`description`,`price`,`prep_time`
 (8,'Deal 1 - Solo','1 burger + fries + drink',850,15,1,1),
 (8,'Deal 2 - Duo','2 burgers + 2 fries + 2 drinks',1600,18,1,1),
 (8,'Deal 3 - Family','4 burgers + large fries + 4 drinks + bucket',3500,25,1,0);
+
+-- Pizza size prices start at each item's base price and can be adjusted in Food Menu.
+INSERT IGNORE INTO `food_item_sizes` (`food_id`,`size_name`,`price`,`sort_order`)
+SELECT f.id, s.size_name, f.price, s.sort_order
+FROM `food_items` f
+CROSS JOIN (
+  SELECT 'Small' AS size_name, 0 AS sort_order
+  UNION ALL SELECT 'Medium', 1
+  UNION ALL SELECT 'Large', 2
+) s
+WHERE f.name IN ('Margherita Pizza','Pepperoni Pizza','BBQ Chicken Pizza');
 
 -- ---- SAMPLE SUPPLIER ----
 INSERT INTO `suppliers` (`id`,`name`,`contact_person`,`phone`,`email`,`address`,`status`) VALUES

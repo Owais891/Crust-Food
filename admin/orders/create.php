@@ -28,6 +28,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $instructions = trim($_POST['special_instructions'] ?? '');
     $payMethod    = $_POST['payment_method'] ?? 'cash';
     $paymentReference = trim($_POST['payment_reference'] ?? '');
+    $discountType = $_POST['discount_type'] ?? 'fixed';
+    $discountInput = $_POST['discount'] ?? '0';
     $foodIds      = $_POST['food_id'] ?? [];
     $sizeIds      = $_POST['size_id'] ?? [];
     $qtys         = $_POST['quantity'] ?? [];
@@ -90,8 +92,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Validate table for dine-in
     $tableId = null;
-    if ($order_type === 'dine_in' && $table_id) {
-        $tableId = (int)$table_id;
+    if ($order_type === 'dine_in') {
+        $validatedTableId = is_scalar($table_id) ? filter_var($table_id, FILTER_VALIDATE_INT) : false;
+        if ($validatedTableId === false || $validatedTableId < 1) {
+            set_flash('error', 'Select an available table for dine-in orders.');
+            redirect(BASE_URL . '/admin/orders/create.php');
+        }
+        $tableId = (int)$validatedTableId;
     }
 
     // Delivery address required for delivery
@@ -152,13 +159,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach ($cart as $c) {
         $subtotal += $c['price'] * $c['qty'];
     }
+    $subtotal = round($subtotal, 2);
+    try {
+        $discountAmount = calculate_order_discount($subtotal, $discountInput, $discountType);
+    } catch (InvalidArgumentException $e) {
+        set_flash('error', $e->getMessage());
+        redirect(BASE_URL . '/admin/orders/create.php');
+    }
+    $discountValue = (float)$discountInput;
 
     $deliveryCharge = 0.0;
     if ($order_type === 'delivery') {
         $deliveryCharge = (float)setting('delivery_charge', 0);
     }
 
-    $total = $subtotal + $deliveryCharge;
+    $total = round($subtotal - $discountAmount + $deliveryCharge, 2);
 
     $orderNumber = generate_order_number();
     $paymentNumber = generate_payment_number();
@@ -166,6 +181,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     /* Insert order */
     try {
         $pdo->beginTransaction();
+
+        if ($tableId !== null) {
+            $tableLockStmt = $pdo->prepare("SELECT id FROM tables WHERE id = ? AND status = 'available' FOR UPDATE");
+            $tableLockStmt->execute([$tableId]);
+            if (!$tableLockStmt->fetchColumn()) {
+                throw new RuntimeException('The selected table is no longer available.');
+            }
+        }
 
         if ($customerId === 0 && $customerName !== '' && $customerPh !== '') {
             $generatedPassword = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
@@ -184,7 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  subtotal, discount, discount_type, tax, total,
                  payment_method, payment_status, status, special_instructions,
                  inventory_deducted, created_by, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?,              ?, ?, 0, 'fixed', 0, ?, ?, 'paid', 'confirmed', ?, 0, ?, NOW())"
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'paid', 'confirmed', ?, 0, ?, NOW())"
         );
         $insOrder->execute([
             $orderNumber,
@@ -196,6 +219,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $order_type === 'delivery' ? $address : null,
             $deliveryCharge,
             $subtotal,
+            $discountValue,
+            $discountType,
             $total,
             $payMethod,
             $instructions !== '' ? $instructions : null,
@@ -336,16 +361,17 @@ require __DIR__ . '/../../includes/header.php';
                             <?php
                             $itemSizes = $sizeOptionsByFood[(int)$f['id']] ?? [];
                             $startingPrice = $itemSizes ? (float)$itemSizes[0]['price'] : (float)$f['price'];
+                            $imageUrl = food_image_url($f);
                             ?>
-                            <div class="col-md-6 col-xl-4 food-item" data-cat="<?php echo (int)$f['category_id']; ?>"
+                            <div class="col-12 col-md-6 food-item" data-cat="<?php echo (int)$f['category_id']; ?>"
                                  data-id="<?php echo (int)$f['id']; ?>"
                                  data-name="<?php echo e($f['name']); ?>"
                                  data-price="<?php echo (float)$f['price']; ?>">
-                                <div class="d-flex align-items-center gap-2 p-2 border rounded mb-2" style="height:100%;">
-                                    <?php if (!empty($f['image'])): ?>
-                                        <img src="<?php echo e($f['image']); ?>" class="food-thumb" alt="">
+                                <div class="d-flex align-items-center gap-2 p-2 border rounded mb-2 h-100">
+                                    <?php if ($imageUrl !== ''): ?>
+                                        <img src="<?php echo e($imageUrl); ?>" class="food-thumb flex-shrink-0" alt="<?php echo e($f['name']); ?>">
                                     <?php else: ?>
-                                        <div class="food-thumb d-flex align-items-center justify-content-center bg-light">
+                                        <div class="food-thumb flex-shrink-0 d-flex align-items-center justify-content-center bg-light">
                                             <i class="fa-solid fa-burger text-muted"></i>
                                         </div>
                                     <?php endif; ?>
@@ -354,6 +380,7 @@ require __DIR__ . '/../../includes/header.php';
                                         <div class="text-warning fw-700" style="font-size:13px;"><?php echo $itemSizes ? 'From ' : ''; ?><?php echo money($startingPrice); ?></div>
                                         <?php if ($itemSizes): ?>
                                             <select class="form-select form-select-sm food-size-select mt-1"
+                                                    style="max-width:100%;"
                                                     aria-label="Size for <?php echo e($f['name']); ?>">
                                                 <?php foreach ($itemSizes as $index => $size): ?>
                                                     <option value="<?php echo (int)$size['id']; ?>"
@@ -396,8 +423,8 @@ require __DIR__ . '/../../includes/header.php';
 
                     <!-- Table select (dine-in only) -->
                     <div class="mb-3" id="tableField" style="display:block;">
-                        <label class="form-label">Table</label>
-                        <select name="table_id" class="form-select" id="tableSelect">
+                        <label class="form-label">Table <span class="required">*</span></label>
+                        <select name="table_id" class="form-select" id="tableSelect" required>
                             <option value="">Select a table</option>
                             <?php foreach ($tables as $t): ?>
                                 <option value="<?php echo (int)$t['id']; ?>">
@@ -413,7 +440,7 @@ require __DIR__ . '/../../includes/header.php';
                     <!-- Delivery address -->
                     <div class="mb-3" id="deliveryField" style="display:none;">
                         <label class="form-label">Delivery Address <span class="required">*</span></label>
-                        <textarea name="delivery_address" class="form-control" rows="2" placeholder="Full delivery address"></textarea>
+                        <textarea name="delivery_address" id="deliveryAddress" class="form-control" rows="2" placeholder="Full delivery address"></textarea>
                     </div>
 
                     <div class="mb-3">
@@ -632,8 +659,12 @@ function updateTotals() {
 document.querySelectorAll('input[name="order_type"]').forEach(r => {
     r.addEventListener('change', () => {
         const t = r.value;
+        const isDineIn = t === 'dine_in';
+        const isDelivery = t === 'delivery';
         document.getElementById('tableField').style.display    = t === 'dine_in'  ? 'block' : 'none';
-        document.getElementById('deliveryField').style.display = t === 'delivery' ? 'block' : 'none';
+        document.getElementById('tableSelect').required = isDineIn;
+        document.getElementById('deliveryField').style.display = isDelivery ? 'block' : 'none';
+        document.getElementById('deliveryAddress').required = isDelivery;
         updateTotals();
     });
 });

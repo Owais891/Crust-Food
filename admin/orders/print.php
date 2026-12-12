@@ -21,6 +21,15 @@ $pdo = db();
 $itemStmt = $pdo->prepare("SELECT * FROM order_items WHERE order_id = ? ORDER BY id");
 $itemStmt->execute([$orderId]);
 $items = $itemStmt->fetchAll();
+$table = null;
+if (!empty($order['table_id'])) {
+    $tableStmt = $pdo->prepare('SELECT table_number, location FROM tables WHERE id = ?');
+    $tableStmt->execute([(int)$order['table_id']]);
+    $table = $tableStmt->fetch() ?: null;
+}
+$paymentStmt = $pdo->prepare('SELECT payment_number, reference FROM payments WHERE order_id = ? ORDER BY created_at DESC LIMIT 1');
+$paymentStmt->execute([$orderId]);
+$payment = $paymentStmt->fetch() ?: null;
 
 $restaurantName = setting('restaurant_name', 'CRUST FOOD');
 $restaurantAddr = setting('restaurant_address', '');
@@ -58,14 +67,24 @@ $restaurantPh   = setting('restaurant_phone', '');
         </p>
         <hr>
         <table>
+            <tr><td>Order ID</td><td class="text-right"><?php echo (int)$order['id']; ?></td></tr>
             <tr><td>Order #</td><td class="text-right"><?php echo e($order['order_number']); ?></td></tr>
             <tr><td>Date</td><td class="text-right"><?php echo e(date('d M, Y h:i A', strtotime($order['created_at']))); ?></td></tr>
             <tr><td>Type</td><td class="text-right"><?php echo e(ORDER_TYPE_LABELS[$order['order_type']] ?? $order['order_type']); ?></td></tr>
+            <?php if ($table): ?>
+                <tr><td>Table</td><td class="text-right"><?php echo e($table['table_number']); ?> · <?php echo e($table['location']); ?></td></tr>
+            <?php endif; ?>
+            <?php if ($order['order_type'] === 'delivery' && !empty($order['delivery_address'])): ?>
+                <tr><td>Delivery Address</td><td class="text-right"><?php echo e($order['delivery_address']); ?></td></tr>
+            <?php endif; ?>
             <?php if ($order['customer_name']): ?>
                 <tr><td>Customer</td><td class="text-right"><?php echo e($order['customer_name']); ?></td></tr>
             <?php endif; ?>
             <?php if ($order['customer_phone']): ?>
                 <tr><td>Phone</td><td class="text-right"><?php echo e($order['customer_phone']); ?></td></tr>
+            <?php endif; ?>
+            <?php if (!empty($order['special_instructions'])): ?>
+                <tr><td>Instructions</td><td class="text-right"><?php echo e($order['special_instructions']); ?></td></tr>
             <?php endif; ?>
         </table>
         <hr>
@@ -109,6 +128,10 @@ $restaurantPh   = setting('restaurant_phone', '');
         <hr>
         <p style="text-align:center;">
             Payment: <?php echo e(PAYMENT_METHOD_LABELS[$order['payment_method']] ?? $order['payment_method']); ?> (<?php echo e(PAYMENT_STATUS_LABELS[$order['payment_status']] ?? $order['payment_status']); ?>)<br>
+            <?php if ($payment): ?>
+                Payment #: <?php echo e($payment['payment_number']); ?><br>
+                <?php if (!empty($payment['reference'])): ?>Reference: <?php echo e($payment['reference']); ?><br><?php endif; ?>
+            <?php endif; ?>
             <br>
             Thank you for dining with us!<br>
             <?php echo e(setting('restaurant_tagline', 'Premium Fast Food Restaurant')); ?>
