@@ -25,7 +25,7 @@ function sync_food_availability($pdo = null)
                  FROM recipes r
                  JOIN recipe_ingredients ri ON ri.recipe_id = r.id
                  JOIN inventory_items ii ON ii.id = ri.item_id
-                 WHERE r.food_id = f.id AND ii.quantity <= 0
+                 WHERE r.food_id = f.id AND (ii.quantity <= 0 OR ii.status <> 'active')
              )
              THEN 1 ELSE 0
          END"
@@ -58,6 +58,12 @@ function deduct_inventory_for_order($orderId)
 
         $deductions = [];
         foreach ($items->fetchAll() as $item) {
+            $orderedQuantity = (float)$item['quantity'];
+            if ($orderedQuantity <= 0) {
+                $pdo->rollBack();
+                return ['success' => false, 'message' => 'Order contains an invalid item quantity.'];
+            }
+
             $ri = $pdo->prepare(
                 "SELECT ri.item_id, ri.quantity, ii.name, r.yield
                  FROM recipe_ingredients ri
@@ -69,14 +75,15 @@ function deduct_inventory_for_order($orderId)
 
             foreach ($ri->fetchAll() as $ing) {
                 $yield = (float)$ing['yield'];
-                if ($yield <= 0) {
+                $ingredientQuantity = (float)$ing['quantity'];
+                if ($yield <= 0 || $ingredientQuantity <= 0) {
                     $pdo->rollBack();
                     return [
                         'success' => false,
-                        'message' => 'Recipe yield must be greater than zero for ' . $ing['name'] . '.',
+                        'message' => 'Recipe quantity and yield must be greater than zero for ' . $ing['name'] . '.',
                     ];
                 }
-                $need = (float)$ing['quantity'] * (float)$item['quantity'] / $yield;
+                $need = $ingredientQuantity * $orderedQuantity / $yield;
                 if (isset($deductions[$ing['item_id']])) {
                     $deductions[$ing['item_id']]['need'] += $need;
                 } else {
@@ -87,6 +94,11 @@ function deduct_inventory_for_order($orderId)
                 }
             }
         }
+
+        foreach ($deductions as &$deduction) {
+            $deduction['need'] = max(0.001, ceil($deduction['need'] * 1000 - 1e-9) / 1000);
+        }
+        unset($deduction);
 
         // Lock stock rows in a stable order so competing orders cannot overspend inventory.
         ksort($deductions, SORT_NUMERIC);
@@ -113,7 +125,7 @@ function deduct_inventory_for_order($orderId)
             }
         }
 
-        $upd = $pdo->prepare('UPDATE inventory_items SET quantity = quantity - ? WHERE id = ?');
+        $upd = $pdo->prepare('UPDATE inventory_items SET quantity = quantity - ?, updated_at = NOW() WHERE id = ?');
         $txn = $pdo->prepare(
             "INSERT INTO inventory_transactions
                 (item_id, type, quantity, reference, note, created_by)

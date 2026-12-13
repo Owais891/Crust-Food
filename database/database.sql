@@ -180,7 +180,7 @@ CREATE TABLE `orders` (
   `tax` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   `total` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   `payment_method` VARCHAR(40) DEFAULT NULL,
-  `payment_status` ENUM('pending','paid','failed','refunded') NOT NULL DEFAULT 'pending',
+  `payment_status` ENUM('paid','failed','refunded') NOT NULL DEFAULT 'failed',
   `status` ENUM('pending','confirmed','preparing','ready','out_for_delivery','completed','delivered','cancelled') NOT NULL DEFAULT 'pending',
   `cancel_reason` VARCHAR(255) DEFAULT NULL,
   `special_instructions` TEXT DEFAULT NULL,
@@ -283,7 +283,7 @@ CREATE TABLE `payments` (
   `order_id` INT UNSIGNED NOT NULL,
   `amount` DECIMAL(10,2) NOT NULL,
   `method` ENUM('cash','card','bank_transfer','jazzcash','easypaisa') NOT NULL,
-  `status` ENUM('pending','paid','failed','refunded') NOT NULL DEFAULT 'paid',
+  `status` ENUM('paid','failed','refunded') NOT NULL DEFAULT 'paid',
   `reference` VARCHAR(150) DEFAULT NULL,
   `received_by` INT UNSIGNED DEFAULT NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
@@ -346,14 +346,14 @@ CREATE TABLE `inventory_items` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =====================================================================
--- 17. INVENTORY_TRANSACTIONS  (purchases / usage / damage)
+-- 17. INVENTORY_TRANSACTIONS  (purchases / usage / damage / adjustments)
 -- =====================================================================
 DROP TABLE IF EXISTS `inventory_transactions`;
 CREATE TABLE `inventory_transactions` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `item_id` INT UNSIGNED NOT NULL,
   `type` ENUM('purchase','usage','damage','adjustment') NOT NULL,
-  `quantity` DECIMAL(12,3) NOT NULL,
+  `quantity` DECIMAL(12,3) NOT NULL COMMENT 'Adjustment quantities are signed; all other transaction types use positive quantities',
   `unit_cost` DECIMAL(10,2) DEFAULT 0.00,
   `reference` VARCHAR(150) DEFAULT NULL COMMENT 'order number or purchase id',
   `note` VARCHAR(255) DEFAULT NULL,

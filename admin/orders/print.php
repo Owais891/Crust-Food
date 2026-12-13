@@ -27,7 +27,7 @@ if (!empty($order['table_id'])) {
     $tableStmt->execute([(int)$order['table_id']]);
     $table = $tableStmt->fetch() ?: null;
 }
-$paymentStmt = $pdo->prepare('SELECT payment_number, reference FROM payments WHERE order_id = ? ORDER BY created_at DESC LIMIT 1');
+$paymentStmt = $pdo->prepare('SELECT id, payment_number, reference, method, status FROM payments WHERE order_id = ? ORDER BY created_at DESC LIMIT 1');
 $paymentStmt->execute([$orderId]);
 $payment = $paymentStmt->fetch() ?: null;
 
@@ -50,6 +50,10 @@ $restaurantPh   = setting('restaurant_phone', '');
             background:#111; color:#F5C400; border:none;
             padding:10px 24px; border-radius:8px; font-weight:700; cursor:pointer;
         }
+        .receipt-actions .refund-action {
+            display:inline-block; background:#b42318; color:#fff; border:none;
+            padding:10px 16px; border-radius:8px; font-weight:700; text-decoration:none;
+        }
         @media print { .receipt-actions { display:none; } }
     </style>
 </head>
@@ -57,6 +61,11 @@ $restaurantPh   = setting('restaurant_phone', '');
 <div class="receipt-wrap">
     <div class="receipt-actions no-print">
         <button onclick="window.print()"><i class="fa-solid fa-print"></i> Print Receipt</button>
+        <?php if ($payment && $payment['method'] === 'cash' && $payment['status'] === 'paid' && can('payments.manage')): ?>
+            <a class="refund-action" href="<?php echo BASE_URL; ?>/admin/payments/view.php?id=<?php echo (int)$payment['id']; ?>&amp;refund=1" style="margin-left:10px;">
+                <i class="fa-solid fa-rotate-left"></i> Refund Cash
+            </a>
+        <?php endif; ?>
         <a href="<?php echo BASE_URL; ?>/admin/orders/view.php?id=<?php echo (int)$order['id']; ?>" style="margin-left:10px;">Back</a>
     </div>
     <div class="receipt">

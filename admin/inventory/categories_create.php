@@ -20,10 +20,12 @@ $form  = [
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
 
-    $form['name']        = trim($_POST['name'] ?? '');
-    $form['description'] = trim($_POST['description'] ?? '');
+    $nameInput = $_POST['name'] ?? '';
+    $descriptionInput = $_POST['description'] ?? '';
+    $form['name'] = is_scalar($nameInput) ? trim((string)$nameInput) : '';
+    $form['description'] = is_scalar($descriptionInput) ? trim((string)$descriptionInput) : '';
 
-    if ($form['name'] === '') {
+    if (!is_scalar($nameInput) || $form['name'] === '') {
         $errors[] = 'Category name is required.';
     } elseif (mb_strlen($form['name']) > 100) {
         $errors[] = 'Name must not exceed 100 characters.';
@@ -35,7 +37,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    if ($form['description'] !== '' && mb_strlen($form['description']) > 255) {
+    if (!is_scalar($descriptionInput)) {
+        $errors[] = 'Description is invalid.';
+    } elseif ($form['description'] !== '' && mb_strlen($form['description']) > 255) {
         $errors[] = 'Description must not exceed 255 characters.';
     }
 

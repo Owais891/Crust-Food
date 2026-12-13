@@ -4,7 +4,7 @@
  * Returns JSON of active kitchen orders (confirmed / preparing / ready).
  *
  * Response:
- *   { success: true, orders: [ { id, order_number, order_type, status,
+ *   { success: true, orders: [ { id, order_number, customer_name, order_type, status,
  *       created_at, elapsed_seconds, instructions, items: [ {name, qty, notes} ] } ] }
  */
 require_once __DIR__ . '/../../config/app.php';
@@ -18,9 +18,10 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 
 $pdo = db();
+sync_expired_dine_in_tables($pdo);
 
 $orders = $pdo->query(
-    "SELECT id, order_number, order_type, status, created_at, special_instructions
+    "SELECT id, order_number, customer_name, order_type, status, created_at, special_instructions
      FROM orders
      WHERE status IN ('confirmed','preparing','ready')
      ORDER BY
@@ -73,6 +74,7 @@ foreach ($orders as $o) {
     $out[] = [
         'id'             => (int)$o['id'],
         'order_number'   => $o['order_number'],
+        'customer_name'  => $o['customer_name'],
         'order_type'     => $o['order_type'],
         'status'         => $o['status'],
         'created_at'     => $o['created_at'],

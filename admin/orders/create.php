@@ -12,6 +12,7 @@ require_once __DIR__ . '/../../includes/role_check.php';
 
 $pdo = db();
 sync_food_availability($pdo);
+sync_expired_dine_in_tables($pdo);
 
 /* ----------------------------------------------------------------
  |  Handle POST
@@ -280,7 +281,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Mark table occupied for dine-in
         if ($tableId) {
-            $pdo->prepare("UPDATE tables SET status = 'occupied' WHERE id = ?")->execute([$tableId]);
+            $pdo->prepare("UPDATE tables SET status = 'occupied', updated_at = NOW() WHERE id = ?")->execute([$tableId]);
         }
 
         $pdo->commit();

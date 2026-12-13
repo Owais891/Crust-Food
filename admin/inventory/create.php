@@ -5,6 +5,7 @@
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
+require_once __DIR__ . '/../../includes/inventory_functions.php';
 require_once __DIR__ . '/../../includes/auth_check.php';
 $required = 'inventory.manage';
 require_once __DIR__ . '/../../includes/role_check.php';
@@ -29,14 +30,29 @@ $form = [
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
 
-    $form['category_id']  = (int)($_POST['category_id'] ?? 0);
-    $form['name']         = trim($_POST['name'] ?? '');
-    $form['unit']         = in_array($_POST['unit'] ?? '', INVENTORY_UNITS, true) ? $_POST['unit'] : 'kg';
-    $form['quantity']     = (float)($_POST['quantity'] ?? 0);
-    $form['min_quantity'] = (float)($_POST['min_quantity'] ?? 0);
-    $form['unit_cost']    = trim($_POST['unit_cost'] ?? '');
-    $form['expiry_date']  = trim($_POST['expiry_date'] ?? '');
-    $form['status']       = in_array($_POST['status'] ?? '', ['active', 'inactive'], true) ? $_POST['status'] : 'active';
+    $categoryInput = $_POST['category_id'] ?? '0';
+    $categoryId = is_scalar($categoryInput)
+        ? filter_var((string)$categoryInput, FILTER_VALIDATE_INT)
+        : false;
+    $form['category_id'] = $categoryId === false ? -1 : (int)$categoryId;
+    $nameInput = $_POST['name'] ?? '';
+    $form['name'] = is_scalar($nameInput) ? trim((string)$nameInput) : '';
+    $unitInput = $_POST['unit'] ?? '';
+    $form['unit'] = is_string($unitInput) && in_array($unitInput, INVENTORY_UNITS, true)
+        ? $unitInput
+        : 'kg';
+    $quantityInput = $_POST['quantity'] ?? '';
+    $form['quantity'] = is_scalar($quantityInput) ? trim((string)$quantityInput) : '';
+    $minQuantityInput = $_POST['min_quantity'] ?? '';
+    $form['min_quantity'] = is_scalar($minQuantityInput) ? trim((string)$minQuantityInput) : '';
+    $unitCostInput = $_POST['unit_cost'] ?? '';
+    $form['unit_cost'] = is_scalar($unitCostInput) ? trim((string)$unitCostInput) : '';
+    $expiryInput = $_POST['expiry_date'] ?? '';
+    $form['expiry_date'] = is_scalar($expiryInput) ? trim((string)$expiryInput) : '';
+    $statusInput = $_POST['status'] ?? '';
+    $form['status'] = is_string($statusInput) && in_array($statusInput, ['active', 'inactive'], true)
+        ? $statusInput
+        : 'active';
 
     // ---- Validation ----
     if ($form['name'] === '') {
@@ -45,7 +61,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Name must not exceed 150 characters.';
     }
 
-    if ($form['category_id'] > 0) {
+    if ($form['category_id'] < 0) {
+        $errors[] = 'Select a valid category.';
+    } elseif ($form['category_id'] > 0) {
         $chk = $pdo->prepare('SELECT 1 FROM inventory_categories WHERE id = ?');
         $chk->execute([$form['category_id']]);
         if (!$chk->fetch()) {
@@ -53,14 +71,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    if ($form['unit_cost'] !== '' && (!is_numeric($form['unit_cost']) || (float)$form['unit_cost'] < 0)) {
-        $errors[] = 'Unit cost must be a non-negative number.';
+    if (!is_string($unitInput) || !in_array($unitInput, INVENTORY_UNITS, true)) {
+        $errors[] = 'Select a valid inventory unit.';
     }
-    if ($form['quantity'] < 0 || $form['min_quantity'] < 0) {
-        $errors[] = 'Quantity and minimum level must be non-negative.';
+    if (!is_scalar($quantityInput)
+        || !preg_match('/^\d{1,9}(?:\.\d{1,3})?$/', (string)$form['quantity'])) {
+        $errors[] = 'Opening quantity must be a non-negative number with up to 3 decimal places.';
+    } else {
+        $form['quantity'] = (float)$form['quantity'];
     }
-    if ($form['expiry_date'] !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $form['expiry_date'])) {
+    if (!is_scalar($minQuantityInput)
+        || !preg_match('/^\d{1,9}(?:\.\d{1,3})?$/', (string)$form['min_quantity'])) {
+        $errors[] = 'Minimum level must be a non-negative number with up to 3 decimal places.';
+    } else {
+        $form['min_quantity'] = (float)$form['min_quantity'];
+    }
+    if (!is_scalar($unitCostInput)
+        || ($form['unit_cost'] !== '' && !preg_match('/^\d{1,8}(?:\.\d{1,2})?$/', $form['unit_cost']))) {
+        $errors[] = 'Unit cost must be a non-negative amount with up to 2 decimal places.';
+    }
+    if (!is_scalar($expiryInput)) {
         $errors[] = 'Expiry date is invalid.';
+    }
+    if ($form['expiry_date'] !== '') {
+        $dateParts = explode('-', $form['expiry_date']);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $form['expiry_date'])
+            || count($dateParts) !== 3
+            || !checkdate((int)($dateParts[1] ?? 0), (int)($dateParts[2] ?? 0), (int)($dateParts[0] ?? 0))) {
+            $errors[] = 'Expiry date is invalid.';
+        }
+    }
+    if (!is_string($statusInput) || !in_array($statusInput, ['active', 'inactive'], true)) {
+        $errors[] = 'Select a valid inventory status.';
     }
 
     if (!$errors) {
@@ -98,6 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
             }
 
+            sync_food_availability($pdo);
             $pdo->commit();
             log_activity('Create Inventory Item', 'inventory', 'Created item: ' . $form['name'] . ' (ID #' . $newId . ', qty ' . $form['quantity'] . ')');
             set_flash('success', 'Inventory item "' . $form['name'] . '" created successfully.');

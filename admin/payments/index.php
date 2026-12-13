@@ -73,7 +73,6 @@ $payments = $stmt->fetchAll();
 
 /* Stat cards */
 $paidToday = (float)$pdo->query("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status = 'paid' AND DATE(created_at) = CURDATE()")->fetchColumn();
-$pending   = (float)$pdo->query("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status = 'pending'")->fetchColumn();
 $refunded  = (float)$pdo->query("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status = 'refunded'")->fetchColumn();
 
 $page_title = 'Payments';
@@ -93,19 +92,13 @@ require __DIR__ . '/../../includes/header.php';
 
 <!-- Stats -->
 <div class="row g-3 mb-4">
-    <div class="col-md-4">
+    <div class="col-md-6">
         <div class="stat-card">
             <div class="stat-icon bg-green-soft"><i class="fa-solid fa-sack-dollar"></i></div>
             <div class="stat-info"><p class="stat-value"><?php echo money($paidToday); ?></p><p class="stat-label">Paid Today</p></div>
         </div>
     </div>
-    <div class="col-md-4">
-        <div class="stat-card">
-            <div class="stat-icon bg-yellow-soft"><i class="fa-solid fa-hourglass-half"></i></div>
-            <div class="stat-info"><p class="stat-value"><?php echo money($pending); ?></p><p class="stat-label">Pending</p></div>
-        </div>
-    </div>
-    <div class="col-md-4">
+    <div class="col-md-6">
         <div class="stat-card">
             <div class="stat-icon bg-red-soft"><i class="fa-solid fa-rotate-left"></i></div>
             <div class="stat-info"><p class="stat-value"><?php echo money($refunded); ?></p><p class="stat-label">Refunded</p></div>
@@ -183,7 +176,7 @@ require __DIR__ . '/../../includes/header.php';
                     </thead>
                     <tbody>
                         <?php foreach ($payments as $p):
-                            $payColor = ['pending' => 'warning', 'paid' => 'success', 'failed' => 'danger', 'refunded' => 'secondary'];
+                            $payColor = ['paid' => 'success', 'failed' => 'danger', 'refunded' => 'secondary'];
                         ?>
                             <tr>
                                 <td>
@@ -201,15 +194,6 @@ require __DIR__ . '/../../includes/header.php';
                                 <td>
                                     <a href="<?php echo BASE_URL; ?>/admin/payments/view.php?id=<?php echo (int)$p['id']; ?>" class="action-btn" title="View"><i class="fa-solid fa-eye"></i></a>
                                     <a href="<?php echo BASE_URL; ?>/admin/payments/print.php?id=<?php echo (int)$p['id']; ?>" target="_blank" class="action-btn" title="Print"><i class="fa-solid fa-print"></i></a>
-                                    <?php if ($p['status'] === 'pending'): ?>
-                                        <form method="post" action="<?php echo BASE_URL; ?>/admin/payments/delete.php"
-                                              onsubmit="return confirm('Delete payment <?php echo e($p['payment_number']); ?>?');"
-                                              style="display:inline;">
-                                            <input type="hidden" name="csrf_token" value="<?php echo csrf_token(); ?>">
-                                            <input type="hidden" name="id" value="<?php echo (int)$p['id']; ?>">
-                                            <button type="submit" class="action-btn danger" title="Delete"><i class="fa-solid fa-trash"></i></button>
-                                        </form>
-                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

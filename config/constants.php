@@ -68,7 +68,6 @@ define('PAYMENT_METHOD_LABELS', [
 ]);
 
 define('PAYMENT_STATUS_LABELS', [
-    'pending'  => 'Pending',
     'paid'     => 'Paid',
     'failed'   => 'Failed',
     'refunded' => 'Refunded',

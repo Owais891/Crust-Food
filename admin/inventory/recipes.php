@@ -14,7 +14,9 @@ require_once __DIR__ . '/../../includes/role_check.php';
 
 $pdo = db();
 
-$foodId = (int)($_GET['food_id'] ?? 0);
+$foodIdInput = $_GET['food_id'] ?? '0';
+$foodIdValue = is_scalar($foodIdInput) ? filter_var((string)$foodIdInput, FILTER_VALIDATE_INT) : false;
+$foodId = $foodIdValue === false ? 0 : (int)$foodIdValue;
 
 /* ----------------------------------------------------------------
  |  If no food_id, show a picker.
@@ -115,26 +117,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
     if ($action === 'add_ingredient') {
-        $itemId = (int)($_POST['item_id'] ?? 0);
-        $qty    = (float)($_POST['quantity'] ?? 0);
+        $itemIdInput = $_POST['item_id'] ?? '';
+        $itemIdValue = is_scalar($itemIdInput)
+            ? filter_var((string)$itemIdInput, FILTER_VALIDATE_INT)
+            : false;
+        $itemId = $itemIdValue === false ? 0 : (int)$itemIdValue;
+        $qtyInput = $_POST['quantity'] ?? '';
+        $qtyValue = is_scalar($qtyInput) ? trim((string)$qtyInput) : '';
+        $qtyValid = preg_match('/^\d{1,9}(?:\.\d{1,3})?$/', $qtyValue) === 1;
+        $qty = $qtyValid ? (float)$qtyValue : 0.0;
         $unit   = '';
 
         if ($itemId <= 0) {
             $errors[] = 'Please select an inventory item.';
         } else {
-            $chk = $pdo->prepare('SELECT unit FROM inventory_items WHERE id = ?');
+            $chk = $pdo->prepare("SELECT unit FROM inventory_items WHERE id = ? AND status = 'active'");
             $chk->execute([$itemId]);
             $unit = $chk->fetchColumn();
             if ($unit === false) {
-                $errors[] = 'Selected inventory item does not exist.';
+                $errors[] = 'Selected inventory item does not exist or is inactive.';
             }
         }
-        if ($qty <= 0) {
-            $errors[] = 'Quantity must be greater than zero.';
+        if (!$qtyValid || $qty <= 0) {
+            $errors[] = 'Quantity must be greater than zero with up to 3 decimal places.';
         }
         if (!$errors) {
             try {
                 $pdo->beginTransaction();
+
+                $lockItemStmt = $pdo->prepare(
+                    "SELECT unit FROM inventory_items WHERE id = ? AND status = 'active' FOR UPDATE"
+                );
+                $lockItemStmt->execute([$itemId]);
+                $lockedUnit = $lockItemStmt->fetchColumn();
+                if ($lockedUnit === false) {
+                    throw new RuntimeException('Selected inventory item no longer exists or is inactive.');
+                }
+                $unit = $lockedUnit;
 
                 // Create recipe row if missing
                 if (!$recipe) {
@@ -172,12 +191,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     } elseif ($action === 'save_yield') {
-        $yield = (float)($_POST['yield'] ?? 1);
-        if ($yield <= 0) {
-            $errors[] = 'Yield must be greater than zero.';
+        $yieldInput = $_POST['yield'] ?? '';
+        $yieldValue = is_scalar($yieldInput) ? trim((string)$yieldInput) : '';
+        if (!preg_match('/^\d{1,7}(?:\.\d{1,3})?$/', $yieldValue)
+            || (float)$yieldValue <= 0) {
+            $errors[] = 'Yield must be greater than zero with up to 3 decimal places.';
+        } else {
+            $yield = (float)$yieldValue;
         }
         if (!$errors) {
             try {
+                $pdo->beginTransaction();
                 if (!$recipe) {
                     $pdo->prepare('INSERT INTO recipes (food_id, yield, created_at, updated_at) VALUES (?, ?, NOW(), NOW())')
                         ->execute([$foodId, $yield]);
@@ -186,10 +210,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ->execute([$yield, $recipe['id']]);
                 }
                 sync_food_availability($pdo);
+                $pdo->commit();
                 log_activity('Update Recipe Yield', 'inventory', 'Set yield=' . $yield . ' for recipe "' . $food['name'] . '"');
                 set_flash('success', 'Recipe yield updated.');
                 redirect(BASE_URL . '/admin/inventory/recipes.php?food_id=' . $foodId);
             } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
                 $errors[] = 'Could not save yield. ' . $e->getMessage();
             }
         }
@@ -215,7 +243,7 @@ if ($recipe) {
 }
 
 /* Inventory items for the add-ingredient select */
-$itemsForSelect = $pdo->query("SELECT id, name, unit FROM inventory_items ORDER BY name ASC")->fetchAll();
+$itemsForSelect = $pdo->query("SELECT id, name, unit FROM inventory_items WHERE status = 'active' ORDER BY name ASC")->fetchAll();
 
 $page_title = 'Recipe: ' . $food['name'];
 $active     = 'inventory';

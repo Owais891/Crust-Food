@@ -125,9 +125,15 @@ require __DIR__ . '/../../includes/header.php';
 <!-- Filter bar -->
 <form method="get" class="filter-bar">
     <div class="form-group" style="min-width:240px;">
-        <label>Search</label>
-        <input type="text" name="search" class="form-control" placeholder="Name, email or phone"
+        <label for="customer-search">Search</label>
+        <div class="customer-search-autocomplete">
+        <input type="text" id="customer-search" name="search" class="form-control"
+               placeholder="Name, email or phone" autocomplete="off"
+               role="combobox" aria-autocomplete="list" aria-expanded="false"
+               aria-controls="customer-search-suggestions"
                value="<?php echo e($search); ?>">
+            <div id="customer-search-suggestions" class="customer-search-suggestions" role="listbox" hidden></div>
+        </div>
     </div>
     <div class="form-group">
         <label>Status</label>
@@ -144,6 +150,113 @@ require __DIR__ . '/../../includes/header.php';
         <a href="<?php echo BASE_URL; ?>/admin/customers/" class="btn-outline-crust">Reset</a>
     </div>
 </form>
+
+<script>
+(function() {
+    const input = document.getElementById('customer-search');
+    const suggestionList = document.getElementById('customer-search-suggestions');
+    const suggestUrl = <?php echo json_encode(BASE_URL . '/api/customers/suggest.php'); ?>;
+    let debounceTimer = null;
+    let requestId = 0;
+    let suggestions = [];
+    let activeIndex = -1;
+
+    function closeSuggestions() {
+        suggestionList.hidden = true;
+        suggestionList.replaceChildren();
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+        suggestions = [];
+        activeIndex = -1;
+    }
+
+    function selectSuggestion(name) {
+        input.value = name;
+        closeSuggestions();
+    }
+
+    function renderSuggestions(names) {
+        closeSuggestions();
+        if (!names.length) return;
+
+        suggestions = names;
+        names.forEach(function(name, index) {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.className = 'customer-search-suggestion';
+            option.id = 'customer-search-option-' + index;
+            option.setAttribute('role', 'option');
+            option.setAttribute('aria-selected', 'false');
+            option.textContent = name;
+            option.addEventListener('mousedown', function(event) {
+                event.preventDefault();
+            });
+            option.addEventListener('click', function() {
+                selectSuggestion(name);
+            });
+            suggestionList.appendChild(option);
+        });
+
+        suggestionList.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+    }
+
+    input.addEventListener('input', function() {
+        const query = input.value.trim();
+        const currentRequestId = ++requestId;
+        window.clearTimeout(debounceTimer);
+        closeSuggestions();
+        if (!query) return;
+
+        debounceTimer = window.setTimeout(async function() {
+            try {
+                const response = await fetch(suggestUrl + '?q=' + encodeURIComponent(query), {
+                    credentials: 'same-origin'
+                });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const data = await response.json();
+                if (currentRequestId !== requestId) return;
+                if (!data.success || !Array.isArray(data.names)) {
+                    throw new Error('Invalid customer suggestions response.');
+                }
+                renderSuggestions(data.names);
+            } catch (err) {
+                if (currentRequestId === requestId) {
+                    console.warn('Customer name suggestions failed:', err);
+                }
+            }
+        }, 200);
+    });
+
+    input.addEventListener('keydown', function(event) {
+        if (!suggestions.length) return;
+
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            const direction = event.key === 'ArrowDown' ? 1 : -1;
+            activeIndex = activeIndex === -1
+                ? (direction === 1 ? 0 : suggestions.length - 1)
+                : (activeIndex + direction + suggestions.length) % suggestions.length;
+            suggestionList.querySelectorAll('[role="option"]').forEach(function(option, index) {
+                const isActive = index === activeIndex;
+                option.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                if (isActive) input.setAttribute('aria-activedescendant', option.id);
+            });
+        } else if (event.key === 'Enter' && activeIndex >= 0) {
+            event.preventDefault();
+            selectSuggestion(suggestions[activeIndex]);
+        } else if (event.key === 'Escape') {
+            closeSuggestions();
+        }
+    });
+
+    document.addEventListener('click', function(event) {
+        if (!suggestionList.contains(event.target) && event.target !== input) {
+            closeSuggestions();
+        }
+    });
+})();
+</script>
 
 <!-- Customers table -->
 <div class="crust-card">

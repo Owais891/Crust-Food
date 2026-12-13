@@ -10,6 +10,7 @@ $required = 'dashboard.view';
 require_once __DIR__ . '/../../includes/role_check.php';
 
 $pdo = db();
+sync_expired_dine_in_tables($pdo);
 $quickMenuItems = [];
 if (can('orders.manage')) {
     $quickMenuItems = $pdo->query(

@@ -163,7 +163,7 @@ require __DIR__ . '/../../includes/header.php';
                                         </td>
                                         <td class="text-end fw-600"><?php echo money($o['total']); ?></td>
                                         <td>
-                                            <?php $payColors = ['pending'=>'warning','paid'=>'success','failed'=>'danger','refunded'=>'secondary']; ?>
+                                            <?php $payColors = ['paid'=>'success','failed'=>'danger','refunded'=>'secondary']; ?>
                                             <span class="badge-status badge-<?php echo $payColors[$o['payment_status']] ?? 'secondary'; ?>">
                                                 <?php echo e(PAYMENT_STATUS_LABELS[$o['payment_status']] ?? $o['payment_status']); ?>
                                             </span>

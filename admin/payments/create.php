@@ -53,8 +53,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_flash('error', 'Invalid payment method.');
         redirect(BASE_URL . '/admin/payments/create.php');
     }
-    if (!array_key_exists($status, PAYMENT_STATUS_LABELS)) {
-        $status = 'paid';
+    if (!is_string($status) || !in_array($status, ['paid', 'failed'], true)) {
+        set_flash('error', 'Select a valid payment status.');
+        redirect(BASE_URL . '/admin/payments/create.php');
     }
 
     $paymentNumber = generate_payment_number();
@@ -166,7 +167,6 @@ require __DIR__ . '/../../includes/header.php';
                             <label class="form-label">Status</label>
                             <select name="status" class="form-select">
                                 <option value="paid">Paid</option>
-                                <option value="pending">Pending</option>
                                 <option value="failed">Failed</option>
                             </select>
                         </div>

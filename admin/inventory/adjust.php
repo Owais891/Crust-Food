@@ -12,8 +12,20 @@ require_once __DIR__ . '/../../includes/role_check.php';
 
 $pdo = db();
 
-$id = (int)($_GET['id'] ?? 0);
-$item = find('inventory_items', $id);
+$idInput = $_GET['id'] ?? '';
+$id = is_scalar($idInput) ? filter_var((string)$idInput, FILTER_VALIDATE_INT) : false;
+if ($id === false || $id < 1) {
+    set_flash('error', 'Inventory item not found.');
+    redirect(BASE_URL . '/admin/inventory/?tab=items');
+}
+
+$itemStmt = $pdo->prepare(
+    'SELECT id, name, unit, quantity, min_quantity, unit_cost
+     FROM inventory_items
+     WHERE id = ?'
+);
+$itemStmt->execute([$id]);
+$item = $itemStmt->fetch();
 if (!$item) {
     set_flash('error', 'Inventory item not found.');
     redirect(BASE_URL . '/admin/inventory/?tab=items');
@@ -32,11 +44,26 @@ $form = [
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
 
-    $form['mode']      = in_array($_POST['mode'] ?? '', ['add', 'remove', 'adjustment'], true) ? $_POST['mode'] : 'add';
-    $form['quantity']  = trim($_POST['quantity'] ?? '');
-    $form['unit_cost'] = trim($_POST['unit_cost'] ?? '');
-    $form['reference'] = trim($_POST['reference'] ?? '');
-    $form['note']      = trim($_POST['note'] ?? '');
+    $modeInput = $_POST['mode'] ?? '';
+    $form['mode'] = is_string($modeInput) && in_array($modeInput, ['add', 'remove', 'adjustment'], true)
+        ? $modeInput
+        : 'add';
+    $form['quantity'] = is_scalar($_POST['quantity'] ?? null)
+        ? trim((string)$_POST['quantity'])
+        : '';
+    $form['unit_cost'] = is_scalar($_POST['unit_cost'] ?? null)
+        ? trim((string)$_POST['unit_cost'])
+        : '';
+    $form['reference'] = is_scalar($_POST['reference'] ?? null)
+        ? trim((string)$_POST['reference'])
+        : '';
+    $form['note'] = is_scalar($_POST['note'] ?? null)
+        ? trim((string)$_POST['note'])
+        : '';
+
+    if (!is_string($modeInput) || !in_array($modeInput, ['add', 'remove', 'adjustment'], true)) {
+        $errors[] = 'Select a valid stock action.';
+    }
 
     // Map mode to transaction type
     if ($form['mode'] === 'add') {
@@ -44,85 +71,127 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $txnType = 'purchase';
         $sign    = 1; // adds to stock
     } elseif ($form['mode'] === 'remove') {
-        $form['sub_type'] = in_array($_POST['sub_type'] ?? '', ['usage', 'damage'], true) ? $_POST['sub_type'] : 'usage';
+        $subTypeInput = $_POST['sub_type'] ?? '';
+        $form['sub_type'] = is_string($subTypeInput) && in_array($subTypeInput, ['usage', 'damage'], true)
+            ? $subTypeInput
+            : 'usage';
+        if (!is_string($subTypeInput) || !in_array($subTypeInput, ['usage', 'damage'], true)) {
+            $errors[] = 'Select a valid removal reason.';
+        }
         $txnType = $form['sub_type'];
         $sign    = -1;
     } else { // adjustment
         $txnType = 'adjustment';
-        // adjustment can be + or − depending on sign of quantity input
         $sign    = 0;
     }
 
-    if ($form['quantity'] === '' || !is_numeric($form['quantity']) || (float)$form['quantity'] <= 0) {
-        $errors[] = 'Quantity must be a positive number.';
+    $quantityPattern = $txnType === 'adjustment'
+        ? '/^-?\d{1,9}(?:\.\d{1,3})?$/'
+        : '/^\d{1,9}(?:\.\d{1,3})?$/';
+    if (!preg_match($quantityPattern, $form['quantity']) || !is_numeric($form['quantity'])) {
+        $errors[] = $txnType === 'adjustment'
+            ? 'Adjustment quantity must be a non-zero number with up to 3 decimal places.'
+            : 'Quantity must be a positive number with up to 3 decimal places.';
+    } elseif (($txnType === 'adjustment' && (float)$form['quantity'] == 0.0)
+        || ($txnType !== 'adjustment' && (float)$form['quantity'] <= 0)) {
+        $errors[] = $txnType === 'adjustment'
+            ? 'Adjustment quantity cannot be zero.'
+            : 'Quantity must be greater than zero.';
     }
-    if ($txnType === 'purchase' && $form['unit_cost'] !== '' && (!is_numeric($form['unit_cost']) || (float)$form['unit_cost'] < 0)) {
-        $errors[] = 'Unit cost must be a non-negative number.';
+    if ($txnType === 'purchase' && $form['unit_cost'] !== ''
+        && (!preg_match('/^\d{1,8}(?:\.\d{1,2})?$/', $form['unit_cost']) || !is_numeric($form['unit_cost']))) {
+        $errors[] = 'Unit cost must be a non-negative amount with up to 2 decimal places.';
+    }
+    if (mb_strlen($form['reference']) > 150) {
+        $errors[] = 'Reference must not exceed 150 characters.';
+    }
+    if (mb_strlen($form['note']) > 255) {
+        $errors[] = 'Note must not exceed 255 characters.';
     }
 
     if (!$errors) {
         $qty = (float)$form['quantity'];
+        $delta = $txnType === 'adjustment' ? $qty : $sign * $qty;
+        $updated = false;
 
-        if ($txnType === 'adjustment') {
-            // Allow signed input for adjustment
-            $signedQty = $qty; // we will treat positive = add, negative = remove
-            $newQty = (float)$item['quantity'] + $signedQty;
-            if ($newQty < 0) {
-                $errors[] = 'Adjustment would make stock negative. Current stock: ' . $item['quantity'] . ' ' . $item['unit'] . '.';
-            } else {
-                $absQty = abs($signedQty);
-            }
-        } else {
-            $newQty = (float)$item['quantity'] + ($sign * $qty);
-            if ($newQty < 0) {
-                $errors[] = 'Insufficient stock. Current stock: ' . $item['quantity'] . ' ' . $item['unit'] . ', trying to remove ' . $qty . '.';
-            }
-            $absQty = $qty;
-        }
-    }
-
-    if (!$errors) {
         try {
             $pdo->beginTransaction();
 
-            $pdo->prepare('UPDATE inventory_items SET quantity = ?, updated_at = NOW() WHERE id = ?')
-                ->execute([$newQty, $id]);
-
-            $pdo->prepare(
-                "INSERT INTO inventory_transactions
-                    (item_id, type, quantity, unit_cost, reference, note, created_by, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, NOW())"
-            )->execute([
-                $id,
-                $txnType,
-                $absQty,
-                $txnType === 'purchase' && $form['unit_cost'] !== '' ? (float)$form['unit_cost'] : ($txnType === 'purchase' ? (float)$item['unit_cost'] : 0.00),
-                $form['reference'] !== '' ? $form['reference'] : null,
-                $form['note']      !== '' ? $form['note']      : null,
-                $_SESSION['user_id'] ?? null,
-            ]);
-
-            sync_food_availability($pdo);
-            $pdo->commit();
-
-            $desc = sprintf(
-                '%s %s %s %s for item "%s" (ID #%d) — new qty %s',
-                ucfirst($txnType),
-                $absQty,
-                $item['unit'],
-                ($txnType === 'purchase' || ($txnType === 'adjustment' && $sign === 1)) ? 'added' : 'removed',
-                $item['name'],
-                $id,
-                $newQty
+            $lockStmt = $pdo->prepare(
+                'SELECT name, unit, quantity, min_quantity, unit_cost
+                 FROM inventory_items
+                 WHERE id = ?
+                 FOR UPDATE'
             );
-            log_activity('Adjust Inventory', 'inventory', $desc);
-            set_flash('success', 'Stock adjusted successfully. New quantity: ' . rtrim(rtrim(number_format($newQty, 3), '0'), '.') . ' ' . $item['unit'] . '.');
-            redirect(BASE_URL . '/admin/inventory/history.php?id=' . $id);
+            $lockStmt->execute([$id]);
+            $lockedItem = $lockStmt->fetch();
+            if (!$lockedItem) {
+                $pdo->rollBack();
+                set_flash('error', 'Inventory item no longer exists.');
+                redirect(BASE_URL . '/admin/inventory/?tab=items');
+            }
+
+            $item = $lockedItem;
+            $currentQty = (float)$lockedItem['quantity'];
+            $newQty = round($currentQty + $delta, 3);
+            if ($newQty < 0) {
+                $pdo->rollBack();
+                $errors[] = $txnType === 'adjustment'
+                    ? 'Adjustment would make stock negative. Current stock: ' . $currentQty . ' ' . $item['unit'] . '.'
+                    : 'Insufficient stock. Current stock: ' . $currentQty . ' ' . $item['unit'] . ', trying to remove ' . $qty . '.';
+            } else {
+                $newUnitCost = $txnType === 'purchase' && $form['unit_cost'] !== ''
+                    ? (float)$form['unit_cost']
+                    : (float)$lockedItem['unit_cost'];
+
+                $pdo->prepare(
+                    'UPDATE inventory_items
+                     SET quantity = ?, unit_cost = ?, updated_at = NOW()
+                     WHERE id = ?'
+                )->execute([$newQty, $newUnitCost, $id]);
+
+                $transactionQty = $txnType === 'adjustment' ? $qty : abs($qty);
+                $transactionCost = $txnType === 'purchase' ? $newUnitCost : 0.00;
+                $pdo->prepare(
+                    "INSERT INTO inventory_transactions
+                        (item_id, type, quantity, unit_cost, reference, note, created_by, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, NOW())"
+                )->execute([
+                    $id,
+                    $txnType,
+                    $transactionQty,
+                    $transactionCost,
+                    $form['reference'] !== '' ? $form['reference'] : null,
+                    $form['note'] !== '' ? $form['note'] : null,
+                    $_SESSION['user_id'] ?? null,
+                ]);
+
+                sync_food_availability($pdo);
+                $pdo->commit();
+                $updated = true;
+            }
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
             $errors[] = 'Could not adjust stock. ' . $e->getMessage();
+        }
+
+        if ($updated) {
+            $direction = $delta > 0 ? 'added' : 'removed';
+            $description = sprintf(
+                '%s %s %s %s for item "%s" (ID #%d) — new qty %s',
+                ucfirst($txnType),
+                abs($qty),
+                $item['unit'],
+                $direction,
+                $item['name'],
+                $id,
+                $newQty
+            );
+            log_activity('Adjust Inventory', 'inventory', $description);
+            set_flash('success', 'Stock adjusted successfully. New quantity: ' . rtrim(rtrim(number_format($newQty, 3), '0'), '.') . ' ' . $item['unit'] . '.');
+            redirect(BASE_URL . '/admin/inventory/history.php?id=' . $id);
         }
     }
 }

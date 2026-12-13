@@ -22,10 +22,17 @@ $outStockCnt  = (int)$pdo->query("SELECT COUNT(*) FROM inventory_items WHERE qua
 /* ----------------------------------------------------------------
  |  Filter inputs (Items tab)
  +----------------------------------------------------------------*/
-$search    = trim($_GET['search'] ?? '');
-$catFilter = (int)($_GET['category_id'] ?? 0);
-$stockF    = trim($_GET['stock'] ?? '');
-$tab       = trim($_GET['tab'] ?? 'items');
+$searchInput = $_GET['search'] ?? '';
+$search = is_scalar($searchInput) ? trim((string)$searchInput) : '';
+$categoryInput = $_GET['category_id'] ?? '0';
+$categoryValue = is_scalar($categoryInput)
+    ? filter_var((string)$categoryInput, FILTER_VALIDATE_INT)
+    : false;
+$catFilter = $categoryValue === false ? 0 : (int)$categoryValue;
+$stockInput = $_GET['stock'] ?? '';
+$stockF = is_scalar($stockInput) ? trim((string)$stockInput) : '';
+$tabInput = $_GET['tab'] ?? 'items';
+$tab = is_scalar($tabInput) ? trim((string)$tabInput) : 'items';
 if (!in_array($tab, ['items', 'categories', 'recipes', 'movements'], true)) {
     $tab = 'items';
 }
@@ -98,7 +105,8 @@ $noRecipeFoods = $pdo->query(
 /* ----------------------------------------------------------------
  |  Stock movements tab data
  +----------------------------------------------------------------*/
-$mType = trim($_GET['mtype'] ?? '');
+$mTypeInput = $_GET['mtype'] ?? '';
+$mType = is_scalar($mTypeInput) ? trim((string)$mTypeInput) : '';
 $mWhere  = [];
 $mParams = [];
 if (in_array($mType, ['purchase', 'usage', 'damage', 'adjustment'], true)) {
@@ -484,13 +492,16 @@ require __DIR__ . '/../../includes/header.php';
                         </thead>
                         <tbody>
                             <?php foreach ($movements as $m):
-                                $sign = ($m['type'] === 'purchase' || $m['type'] === 'adjustment') ? '+' : '-';
+                                $movementQuantity = (float)$m['quantity'];
+                                $sign = $m['type'] === 'adjustment'
+                                    ? ($movementQuantity < 0 ? '-' : '+')
+                                    : ($m['type'] === 'purchase' ? '+' : '-');
                             ?>
                                 <tr>
                                     <td><?php echo e(fmt_datetime($m['created_at'])); ?></td>
                                     <td class="fw-600"><?php echo e($m['item_name']); ?></td>
                                     <td><span class="txn-<?php echo e($m['type']); ?>"><?php echo e($txnLabels[$m['type']] ?? $m['type']); ?></span></td>
-                                    <td class="txn-<?php echo e($m['type']); ?>"><?php echo e($sign . rtrim(rtrim(number_format((float)$m['quantity'], 3), '0'), '.')); ?> <?php echo e($m['item_unit']); ?></td>
+                                    <td class="txn-<?php echo e($m['type']); ?>"><?php echo e($sign . rtrim(rtrim(number_format(abs($movementQuantity), 3), '0'), '.')); ?> <?php echo e($m['item_unit']); ?></td>
                                     <td><?php echo e($m['reference'] ?: '—'); ?></td>
                                     <td><?php echo e($m['note'] ?: '—'); ?></td>
                                     <td><?php echo e($m['user_name'] ?: '—'); ?></td>

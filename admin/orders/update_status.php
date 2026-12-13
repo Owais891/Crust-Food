@@ -151,9 +151,19 @@ try {
          VALUES (?, ?, ?, ?, NOW())"
     )->execute([$orderId, $status, $noteVal, $_SESSION['user_id'] ?? null]);
 
-    // Release table if completed/cancelled and was dine-in
-    if (in_array($status, ['completed', 'delivered', 'cancelled'], true) && $order['table_id']) {
-        $pdo->prepare("UPDATE tables SET status = 'available' WHERE id = ?")->execute([$order['table_id']]);
+    if ($status === 'cancelled' && $order['table_id']) {
+        $pdo->prepare(
+            "UPDATE tables
+             SET status = 'available', updated_at = NOW()
+             WHERE id = ? AND status = 'occupied'
+               AND NOT EXISTS (
+                   SELECT 1
+                   FROM orders active_order
+                   WHERE active_order.table_id = ?
+                     AND active_order.order_type = 'dine_in'
+                     AND active_order.status NOT IN ('completed', 'delivered', 'cancelled')
+               )"
+        )->execute([$order['table_id'], $order['table_id']]);
     }
 
     $pdo->commit();

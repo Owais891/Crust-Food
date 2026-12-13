@@ -1,6 +1,6 @@
 <?php
 /**
- * CRUST FOOD - Delete inventory item (POST-only, blocks if transactions exist).
+ * CRUST FOOD - Delete inventory item (POST-only, only when unused and empty).
  */
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
@@ -16,7 +16,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 csrf_verify();
 
-$id = (int)($_POST['id'] ?? 0);
+$idInput = $_POST['id'] ?? '';
+$idValue = is_scalar($idInput) ? filter_var((string)$idInput, FILTER_VALIDATE_INT) : false;
+$id = $idValue === false ? 0 : (int)$idValue;
 if ($id <= 0) {
     set_flash('error', 'Invalid item ID.');
     redirect(BASE_URL . '/admin/inventory/?tab=items');
@@ -33,11 +35,40 @@ $pdo = db();
 try {
     $pdo->beginTransaction();
 
+    $lockStmt = $pdo->prepare('SELECT id, name, quantity FROM inventory_items WHERE id = ? FOR UPDATE');
+    $lockStmt->execute([$id]);
+    $item = $lockStmt->fetch();
+    if (!$item) {
+        $pdo->rollBack();
+        set_flash('error', 'Inventory item no longer exists.');
+        redirect(BASE_URL . '/admin/inventory/?tab=items');
+    }
+
+    if ((float)$item['quantity'] != 0.0) {
+        $pdo->rollBack();
+        set_flash('error', 'Cannot delete "' . $item['name'] . '" while its quantity is not zero. Adjust the stock to zero or set the item to Inactive.');
+        redirect(BASE_URL . '/admin/inventory/?tab=items');
+    }
+
     // Check for transactions referencing this item
-    $txnCount = (int)$pdo->query("SELECT COUNT(*) FROM inventory_transactions WHERE item_id = " . (int)$id)->fetchColumn();
+    $txnCountStmt = $pdo->prepare('SELECT COUNT(*) FROM inventory_transactions WHERE item_id = ?');
+    $txnCountStmt->execute([$id]);
+    $txnCount = (int)$txnCountStmt->fetchColumn();
     if ($txnCount > 0) {
         $pdo->rollBack();
         set_flash('error', 'Cannot delete "' . $item['name'] . '" because it has ' . $txnCount . ' stock transaction(s) linked to it. Stock history must be preserved for audit. You can set the item to Inactive instead.');
+        redirect(BASE_URL . '/admin/inventory/?tab=items');
+    }
+
+    $referenceStmt = $pdo->prepare(
+        'SELECT
+            (SELECT COUNT(*) FROM recipe_ingredients WHERE item_id = ?) +
+            (SELECT COUNT(*) FROM purchase_items WHERE item_id = ?)'
+    );
+    $referenceStmt->execute([$id, $id]);
+    if ((int)$referenceStmt->fetchColumn() > 0) {
+        $pdo->rollBack();
+        set_flash('error', 'Cannot delete "' . $item['name'] . '" because it is referenced by a recipe or purchase. Remove those references first.');
         redirect(BASE_URL . '/admin/inventory/?tab=items');
     }
 

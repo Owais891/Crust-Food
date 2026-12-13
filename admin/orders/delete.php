@@ -37,10 +37,19 @@ try {
     $pdo->beginTransaction();
     // order_items and order_status_history cascade on FK
     $pdo->prepare("DELETE FROM orders WHERE id = ?")->execute([$orderId]);
-    // Free the table if it was occupied by this order
     if ($order['table_id']) {
-        $pdo->prepare("UPDATE tables SET status = 'available' WHERE id = ? AND status = 'occupied'")
-            ->execute([$order['table_id']]);
+        $pdo->prepare(
+            "UPDATE tables
+             SET status = 'available', updated_at = NOW()
+             WHERE id = ? AND status = 'occupied'
+               AND NOT EXISTS (
+                   SELECT 1
+                   FROM orders active_order
+                   WHERE active_order.table_id = ?
+                     AND active_order.order_type = 'dine_in'
+                     AND active_order.status NOT IN ('completed', 'delivered', 'cancelled')
+               )"
+        )->execute([$order['table_id'], $order['table_id']]);
     }
     $pdo->commit();
 } catch (Exception $e) {

@@ -47,6 +47,10 @@ $restaurantPh   = setting('restaurant_phone', '');
             background:#111; color:#F5C400; border:none;
             padding:10px 24px; border-radius:8px; font-weight:700; cursor:pointer;
         }
+        .receipt-actions .refund-action {
+            display:inline-block; background:#b42318; color:#fff; border:none;
+            padding:10px 16px; border-radius:8px; font-weight:700; text-decoration:none;
+        }
         @media print { .receipt-actions { display:none; } }
     </style>
 </head>
@@ -54,6 +58,11 @@ $restaurantPh   = setting('restaurant_phone', '');
 <div class="receipt-wrap">
     <div class="receipt-actions no-print">
         <button onclick="window.print()"><i class="fa-solid fa-print"></i> Print Receipt</button>
+        <?php if ($payment['method'] === 'cash' && $payment['status'] === 'paid'): ?>
+            <a class="refund-action" href="<?php echo BASE_URL; ?>/admin/payments/view.php?id=<?php echo (int)$payment['id']; ?>&amp;refund=1" style="margin-left:10px;">
+                <i class="fa-solid fa-rotate-left"></i> Refund Cash
+            </a>
+        <?php endif; ?>
         <a href="<?php echo BASE_URL; ?>/admin/payments/view.php?id=<?php echo (int)$payment['id']; ?>" style="margin-left:10px;">Back</a>
     </div>
     <div class="receipt">

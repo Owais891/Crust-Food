@@ -11,7 +11,9 @@ require_once __DIR__ . '/../../includes/role_check.php';
 
 $pdo = db();
 
-$id = (int)($_GET['id'] ?? 0);
+$idInput = $_GET['id'] ?? '';
+$idValue = is_scalar($idInput) ? filter_var((string)$idInput, FILTER_VALIDATE_INT) : false;
+$id = $idValue === false ? 0 : (int)$idValue;
 $category = find('inventory_categories', $id);
 if (!$category) {
     set_flash('error', 'Inventory category not found.');
@@ -27,10 +29,12 @@ $form = [
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
 
-    $form['name']        = trim($_POST['name'] ?? '');
-    $form['description'] = trim($_POST['description'] ?? '');
+    $nameInput = $_POST['name'] ?? '';
+    $descriptionInput = $_POST['description'] ?? '';
+    $form['name'] = is_scalar($nameInput) ? trim((string)$nameInput) : '';
+    $form['description'] = is_scalar($descriptionInput) ? trim((string)$descriptionInput) : '';
 
-    if ($form['name'] === '') {
+    if (!is_scalar($nameInput) || $form['name'] === '') {
         $errors[] = 'Category name is required.';
     } elseif (mb_strlen($form['name']) > 100) {
         $errors[] = 'Name must not exceed 100 characters.';
@@ -41,7 +45,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'Another category already uses that name.';
         }
     }
-    if ($form['description'] !== '' && mb_strlen($form['description']) > 255) {
+    if (!is_scalar($descriptionInput)) {
+        $errors[] = 'Description is invalid.';
+    } elseif ($form['description'] !== '' && mb_strlen($form['description']) > 255) {
         $errors[] = 'Description must not exceed 255 characters.';
     }
 

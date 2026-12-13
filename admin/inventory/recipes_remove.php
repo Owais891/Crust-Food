@@ -17,8 +17,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 csrf_verify();
 
-$riId  = (int)($_POST['recipe_ingredient_id'] ?? 0);
-$foodId = (int)($_POST['food_id'] ?? 0);
+$riIdInput = $_POST['recipe_ingredient_id'] ?? '';
+$riIdValue = is_scalar($riIdInput) ? filter_var((string)$riIdInput, FILTER_VALIDATE_INT) : false;
+$riId = $riIdValue === false ? 0 : (int)$riIdValue;
+$foodIdInput = $_POST['food_id'] ?? '';
+$foodIdValue = is_scalar($foodIdInput) ? filter_var((string)$foodIdInput, FILTER_VALIDATE_INT) : false;
+$foodId = $foodIdValue === false ? 0 : (int)$foodIdValue;
 
 if ($riId <= 0) {
     set_flash('error', 'Invalid ingredient ID.');

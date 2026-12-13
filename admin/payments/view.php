@@ -34,6 +34,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'refun
         redirect(BASE_URL . '/admin/payments/');
     }
 
+    if ($payRow['method'] !== 'cash') {
+        set_flash('error', 'Only cash payments can be refunded from this system.');
+        redirect(BASE_URL . '/admin/payments/view.php?id=' . $paymentId);
+    }
+
     $refundAmount = (float)($_POST['refund_amount'] ?? 0);
     $refundReason = trim($_POST['refund_reason'] ?? '');
 
@@ -91,6 +96,8 @@ if (!$payment) {
     set_flash('error', 'Payment not found.');
     redirect(BASE_URL . '/admin/payments/');
 }
+$canRefundCash = $payment['method'] === 'cash' && $payment['status'] === 'paid';
+$openRefundModal = $canRefundCash && ($_GET['refund'] ?? '') === '1';
 
 // Refund history
 $refStmt = $pdo->prepare(
@@ -114,7 +121,7 @@ require __DIR__ . '/../../includes/header.php';
             <i class="fa-solid fa-money-bill-wave text-warning me-2"></i>
             <?php echo e($payment['payment_number']); ?>
             <?php
-            $payColor = ['pending' => 'warning', 'paid' => 'success', 'failed' => 'danger', 'refunded' => 'secondary'];
+            $payColor = ['paid' => 'success', 'failed' => 'danger', 'refunded' => 'secondary'];
             ?>
             <span class="badge-status badge-<?php echo $payColor[$payment['status']] ?? 'secondary'; ?> ms-2">
                 <?php echo e(PAYMENT_STATUS_LABELS[$payment['status']] ?? $payment['status']); ?>
@@ -154,7 +161,7 @@ require __DIR__ . '/../../includes/header.php';
         <div class="crust-card">
             <div class="card-header">
                 <h5><i class="fa-solid fa-rotate-left text-warning me-2"></i>Refund History</h5>
-                <?php if ($payment['status'] === 'paid'): ?>
+                <?php if ($canRefundCash): ?>
                     <button class="btn-crust btn-sm" data-bs-toggle="modal" data-bs-target="#refundModal">
                         <i class="fa-solid fa-rotate-left"></i> Issue Refund
                     </button>
@@ -220,24 +227,11 @@ require __DIR__ . '/../../includes/header.php';
             </div>
         </div>
 
-        <?php if ($payment['status'] === 'pending'): ?>
-            <div class="crust-card border-warning">
-                <div class="card-body">
-                    <h6 class="fw-700"><i class="fa-solid fa-hourglass-half text-warning me-1"></i>Pending Payment</h6>
-                    <p class="fs-7 text-muted mb-2">This payment is still pending. You may delete it and re-record if needed.</p>
-                    <form method="post" action="<?php echo BASE_URL; ?>/admin/payments/delete.php"
-                          onsubmit="return confirm('Delete this pending payment?');">
-                        <input type="hidden" name="csrf_token" value="<?php echo csrf_token(); ?>">
-                        <input type="hidden" name="id" value="<?php echo (int)$payment['id']; ?>">
-                        <button type="submit" class="btn btn-outline-danger w-100"><i class="fa-solid fa-trash"></i> Delete Payment</button>
-                    </form>
-                </div>
-            </div>
-        <?php endif; ?>
     </div>
 </div>
 
 <!-- Refund Modal -->
+<?php if ($canRefundCash): ?>
 <div class="modal fade" id="refundModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -272,5 +266,16 @@ require __DIR__ . '/../../includes/header.php';
         </div>
     </div>
 </div>
+<?php endif; ?>
 
+<?php if ($openRefundModal): ?>
+    <script>
+    window.addEventListener('load', function() {
+        const modal = document.getElementById('refundModal');
+        if (modal && window.bootstrap) {
+            window.bootstrap.Modal.getOrCreateInstance(modal).show();
+        }
+    });
+    </script>
+<?php endif; ?>
 <?php require __DIR__ . '/../../includes/footer.php';

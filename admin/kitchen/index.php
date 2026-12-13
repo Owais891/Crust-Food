@@ -14,13 +14,24 @@ $pdo = db();
 
 // Initial server-side render data (same query as the API).
 $orders = $pdo->query(
-    "SELECT id, order_number, order_type, status, created_at, special_instructions
+    "SELECT id, order_number, customer_name, order_type, status, created_at, special_instructions
      FROM orders
      WHERE status IN ('confirmed','preparing','ready')
      ORDER BY
         FIELD(status, 'ready', 'preparing', 'confirmed'),
         created_at ASC"
 )->fetchAll();
+
+$initialKdsOrders = [];
+foreach ($orders as $order) {
+    $initialKdsOrders[] = [
+        'id' => (int)$order['id'],
+        'order_number' => $order['order_number'],
+        'customer_name' => $order['customer_name'],
+        'order_type' => $order['order_type'],
+        'status' => $order['status'],
+    ];
+}
 
 $ids = array_column($orders, 'id');
 $itemsByOrder = [];
@@ -52,11 +63,15 @@ require __DIR__ . '/../../includes/header.php';
         <span class="badge-status badge-info">Confirmed: <?php echo $confirmedCount; ?></span>
         <span class="badge-status badge-warning">Preparing: <?php echo $preparingCount; ?></span>
         <span class="badge-status badge-primary">Ready: <?php echo $readyCount; ?></span>
+        <button class="btn-outline-crust" id="voiceAnnouncementBtn" type="button" aria-pressed="false">
+            <i class="fa-solid fa-volume-xmark"></i> Voice: Off
+        </button>
         <button class="btn-outline-crust" id="refreshBtn" type="button">
             <i class="fa-solid fa-rotate"></i> Refresh
         </button>
     </div>
 </div>
+<span id="voiceAnnouncementStatus" class="visually-hidden" aria-live="polite"></span>
 
 <div id="kdsContainer">
     <?php if (!$orders): ?>
@@ -172,11 +187,86 @@ require __DIR__ . '/../../includes/header.php';
     const POLL_URL      = <?php echo json_encode(BASE_URL . '/api/kitchen/poll.php'); ?>;
     const container     = document.getElementById('kdsContainer');
     const refreshBtn    = document.getElementById('refreshBtn');
+    const voiceAnnouncementBtn = document.getElementById('voiceAnnouncementBtn');
+    const voiceAnnouncementStatus = document.getElementById('voiceAnnouncementStatus');
     let   pollTimer     = null;
 
     const ORDER_TYPE_LABELS = <?php echo json_encode(ORDER_TYPE_LABELS); ?>;
     const ORDER_STATUS_LABELS = <?php echo json_encode(ORDER_STATUS_LABELS); ?>;
     const ORDER_STATUS_COLORS = <?php echo json_encode(ORDER_STATUS_COLORS); ?>;
+    const INITIAL_ORDERS = <?php echo json_encode($initialKdsOrders, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+    const STATUS_STORAGE_KEY = 'crustKdsOrderStatuses';
+    const VOICE_STORAGE_KEY = 'crustKdsVoiceEnabled';
+    const voiceSupported = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+
+    function readStoredStatuses() {
+        try {
+            const stored = sessionStorage.getItem(STATUS_STORAGE_KEY);
+            if (stored) {
+                const parsed = JSON.parse(stored);
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                    return new Map(Object.entries(parsed));
+                }
+            }
+        } catch (err) {
+            console.warn('Could not restore kitchen order statuses:', err);
+        }
+        return new Map(INITIAL_ORDERS.map(o => [String(o.id), o.status]));
+    }
+
+    function readVoiceSetting() {
+        try {
+            return sessionStorage.getItem(VOICE_STORAGE_KEY) === 'true';
+        } catch (err) {
+            console.warn('Could not restore kitchen voice setting:', err);
+            return false;
+        }
+    }
+
+    function storeSessionValue(key, value) {
+        try {
+            sessionStorage.setItem(key, value);
+        } catch (err) {
+            console.warn('Could not save kitchen session setting:', err);
+        }
+    }
+
+    let knownOrderStatuses = readStoredStatuses();
+    let voiceEnabled = voiceSupported && readVoiceSetting();
+
+    function speak(message) {
+        if (!voiceEnabled || !voiceSupported) return;
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(message));
+    }
+
+    function announceNewReadyOrders(orders) {
+        const currentStatuses = {};
+        orders.forEach(function(order) {
+            const key = String(order.id);
+            if (order.status === 'ready' && knownOrderStatuses.get(key) !== 'ready') {
+                if (order.order_type !== 'delivery') {
+                    const customer = order.customer_name ? order.customer_name + ', ' : '';
+                    const message = 'Order ' + order.order_number + '. ' + customer + 'your order is ready for serving.';
+                    voiceAnnouncementStatus.textContent = message;
+                    speak(message);
+                }
+            }
+            currentStatuses[key] = order.status;
+        });
+        knownOrderStatuses = new Map(Object.entries(currentStatuses));
+        storeSessionValue(STATUS_STORAGE_KEY, JSON.stringify(currentStatuses));
+    }
+
+    function updateVoiceButton() {
+        voiceAnnouncementBtn.disabled = !voiceSupported;
+        voiceAnnouncementBtn.setAttribute('aria-pressed', voiceEnabled ? 'true' : 'false');
+        voiceAnnouncementBtn.innerHTML = voiceEnabled
+            ? '<i class="fa-solid fa-volume-high"></i> Voice: On'
+            : '<i class="fa-solid fa-volume-xmark"></i> Voice: Off';
+        if (!voiceSupported) {
+            voiceAnnouncementStatus.textContent = 'Voice announcements are not supported in this browser.';
+        }
+    }
 
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
@@ -285,6 +375,7 @@ require __DIR__ . '/../../includes/header.php';
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
             if (data && data.success) {
+                announceNewReadyOrders(data.orders || []);
                 renderBoard(data);
             }
         } catch (err) {
@@ -293,6 +384,21 @@ require __DIR__ . '/../../includes/header.php';
         }
     }
 
+    if (voiceSupported) {
+        voiceAnnouncementBtn.addEventListener('click', function() {
+            voiceEnabled = !voiceEnabled;
+            storeSessionValue(VOICE_STORAGE_KEY, voiceEnabled ? 'true' : 'false');
+            updateVoiceButton();
+            if (voiceEnabled) {
+                speak('Voice announcements enabled.');
+            } else {
+                window.speechSynthesis.cancel();
+            }
+        });
+    }
+
+    updateVoiceButton();
+    announceNewReadyOrders(INITIAL_ORDERS);
     refreshBtn && refreshBtn.addEventListener('click', poll);
 
     // Kick off polling every 10 seconds.

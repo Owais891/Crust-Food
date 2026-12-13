@@ -551,6 +551,46 @@ function find($table, $id)
     return $stmt->fetch() ?: null;
 }
 
+/** Advance tables from occupied to cleaning to available on their timers. */
+function sync_expired_dine_in_tables(PDO $pdo)
+{
+    $startCleaning = $pdo->prepare(
+        "UPDATE tables t
+         SET status = 'cleaning', updated_at = NOW()
+         WHERE t.status = 'occupied'
+           AND COALESCE(t.updated_at, t.created_at, NOW()) <= DATE_SUB(NOW(), INTERVAL 1 HOUR)
+           AND NOT EXISTS (
+               SELECT 1
+               FROM orders active_order
+               WHERE active_order.table_id = t.id
+                 AND active_order.order_type = 'dine_in'
+                 AND active_order.status NOT IN ('completed', 'delivered', 'cancelled')
+           )"
+    );
+    $startCleaning->execute();
+    $cleaningCount = $startCleaning->rowCount();
+
+    $finishCleaning = $pdo->prepare(
+        "UPDATE tables t
+         SET status = 'available', updated_at = NOW()
+         WHERE t.status = 'cleaning'
+           AND t.updated_at <= DATE_SUB(NOW(), INTERVAL 20 MINUTE)
+           AND NOT EXISTS (
+               SELECT 1
+               FROM orders active_order
+               WHERE active_order.table_id = t.id
+                 AND active_order.order_type = 'dine_in'
+                 AND active_order.status NOT IN ('completed', 'delivered', 'cancelled')
+           )"
+    );
+    $finishCleaning->execute();
+
+    return [
+        'cleaning' => $cleaningCount,
+        'available' => $finishCleaning->rowCount(),
+    ];
+}
+
 /** Count rows in a table with optional where. */
 function count_rows($table, $where = '1=1', $params = [])
 {

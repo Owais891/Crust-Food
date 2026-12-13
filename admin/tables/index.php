@@ -10,6 +10,7 @@ $required = 'tables.manage';
 require_once __DIR__ . '/../../includes/role_check.php';
 
 $pdo = db();
+sync_expired_dine_in_tables($pdo);
 
 // ---- Filter by status ----
 $statusFilter = trim($_GET['status'] ?? '');
@@ -27,9 +28,35 @@ if ($search !== '') {
 }
 $whereSql = $where ? implode(' AND ', $where) : '1=1';
 
-$stmt = $pdo->prepare("SELECT * FROM tables WHERE $whereSql ORDER BY table_number ASC");
+$stmt = $pdo->prepare(
+    "SELECT t.*,
+            CASE
+                WHEN t.status = 'occupied' THEN GREATEST(0, 3600 - TIMESTAMPDIFF(SECOND, COALESCE(t.updated_at, t.created_at, NOW()), NOW()))
+                WHEN t.status = 'cleaning' THEN GREATEST(0, 1200 - TIMESTAMPDIFF(SECOND, COALESCE(t.updated_at, t.created_at, NOW()), NOW()))
+                ELSE NULL
+            END AS seconds_remaining,
+            EXISTS (
+                SELECT 1
+                FROM orders active_order
+                WHERE active_order.table_id = t.id
+                  AND active_order.order_type = 'dine_in'
+                  AND active_order.status NOT IN ('completed', 'delivered', 'cancelled')
+            ) AS has_active_dine_in_order
+     FROM tables t
+     WHERE $whereSql
+     ORDER BY t.table_number ASC"
+);
 $stmt->execute($params);
 $tables = $stmt->fetchAll();
+foreach ($tables as &$table) {
+    $remainingSeconds = max(0, (int)($table['seconds_remaining'] ?? 0));
+    $table['timer_label'] = $table['status'] === 'occupied' ? 'Cleaning in ' : 'Available in ';
+    $table['timer_blocked'] = (bool)$table['has_active_dine_in_order'];
+    $table['timer_text'] = $remainingSeconds > 0
+        ? $table['timer_label'] . sprintf('%02d:%02d', (int)floor($remainingSeconds / 60), $remainingSeconds % 60)
+        : ($table['timer_blocked'] ? 'Waiting for active order to finish' : 'Updating status...');
+}
+unset($table);
 $tablesByCapacity = [2 => [], 4 => [], 6 => [], 'other' => []];
 foreach ($tables as $table) {
     $capacity = (int)$table['capacity'];
@@ -199,6 +226,16 @@ require __DIR__ . '/../../includes/header.php';
                                         <span class="badge-status badge-<?php echo e($statusColors[$t['status']] ?? 'secondary'); ?>">
                                             <?php echo e(TABLE_STATUS_LABELS[$t['status']] ?? $t['status']); ?>
                                         </span>
+                                        <?php if (in_array($t['status'], ['occupied', 'cleaning'], true)): ?>
+                                            <div class="table-timer"
+                                                 data-seconds="<?php echo max(0, (int)$t['seconds_remaining']); ?>"
+                                                 data-label="<?php echo e($t['timer_label']); ?>"
+                                                 data-blocked="<?php echo $t['timer_blocked'] ? '1' : '0'; ?>"
+                                                 data-next-status="<?php echo $t['status'] === 'occupied' ? 'Cleaning' : 'Available'; ?>">
+                                                <i class="fa-solid fa-hourglass-half"></i>
+                                                <span><?php echo e($t['timer_text']); ?></span>
+                                            </div>
+                                        <?php endif; ?>
                                     </a>
                                 <?php endforeach; ?>
                             </div>
@@ -247,8 +284,30 @@ require __DIR__ . '/../../includes/header.php';
                                     <span class="badge-status badge-<?php echo e($statusColors[$t['status']] ?? 'secondary'); ?>">
                                         <?php echo e(TABLE_STATUS_LABELS[$t['status']] ?? $t['status']); ?>
                                     </span>
+                                    <?php if (in_array($t['status'], ['occupied', 'cleaning'], true)): ?>
+                                        <div class="table-timer"
+                                             data-seconds="<?php echo max(0, (int)$t['seconds_remaining']); ?>"
+                                             data-label="<?php echo e($t['timer_label']); ?>"
+                                             data-blocked="<?php echo $t['timer_blocked'] ? '1' : '0'; ?>"
+                                             data-next-status="<?php echo $t['status'] === 'occupied' ? 'Cleaning' : 'Available'; ?>">
+                                            <i class="fa-solid fa-hourglass-half"></i>
+                                            <span><?php echo e($t['timer_text']); ?></span>
+                                        </div>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="text-end">
+                                    <?php if ($t['status'] === 'occupied'): ?>
+                                        <form method="POST" action="<?php echo BASE_URL; ?>/admin/tables/release.php"
+                                              class="d-inline" style="display:inline!important;">
+                                            <?php echo csrf_field(); ?>
+                                            <input type="hidden" name="id" value="<?php echo (int)$t['id']; ?>">
+                                            <button type="submit" class="action-btn" title="Mark available"
+                                                    aria-label="Mark <?php echo e($t['table_number']); ?> available"
+                                                    data-confirm="Confirm the guests have finished dining and mark this table available?">
+                                                <i class="fa-solid fa-check"></i>
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
                                     <a href="<?php echo BASE_URL; ?>/admin/tables/edit.php?id=<?php echo (int)$t['id']; ?>"
                                        class="action-btn" title="Edit">
                                         <i class="fa-solid fa-pen"></i>
@@ -270,4 +329,54 @@ require __DIR__ . '/../../includes/header.php';
         <?php endif; ?>
     </div>
 </div>
+<?php if ($countOccupied > 0 || $countCleaning > 0): ?>
+<script>
+(function() {
+    const tableTimers = document.querySelectorAll('.table-timer');
+    const SYNC_URL = <?php echo json_encode(BASE_URL . '/api/tables/sync_expired.php'); ?>;
+    const CSRF_TOKEN = <?php echo json_encode(csrf_token()); ?>;
+
+    function updateCountdowns() {
+        tableTimers.forEach(function(timer) {
+            const text = timer.querySelector('span');
+            let seconds = Math.max(0, parseInt(timer.dataset.seconds, 10) || 0);
+            if (seconds > 0) {
+                seconds--;
+                timer.dataset.seconds = String(seconds);
+                const minutes = Math.floor(seconds / 60);
+                const remainder = seconds % 60;
+                text.textContent = timer.dataset.label
+                    + String(minutes).padStart(2, '0') + ':'
+                    + String(remainder).padStart(2, '0');
+            } else {
+                text.textContent = timer.dataset.blocked === '1'
+                    ? 'Waiting for active order to finish'
+                    : 'Changing to ' + timer.dataset.nextStatus + '...';
+            }
+        });
+    }
+
+    async function syncExpiredTables() {
+        try {
+            const response = await fetch(SYNC_URL, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ csrf_token: CSRF_TOKEN })
+            });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const result = await response.json();
+            if (result.success && result.changed > 0) {
+                window.location.reload();
+            }
+        } catch (err) {
+            console.warn('Table availability sync failed:', err);
+        }
+    }
+
+    window.setInterval(updateCountdowns, 1000);
+    window.setInterval(syncExpiredTables, 30000);
+})();
+</script>
+<?php endif; ?>
 <?php require __DIR__ . '/../../includes/footer.php'; ?>

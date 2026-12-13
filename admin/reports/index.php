@@ -301,7 +301,7 @@ elseif ($type === 'orders'):
                                 <td><?php echo (int)$o['items_count']; ?></td>
                                 <td class="fw-600"><?php echo money($o['total']); ?></td>
                                 <td>
-                                    <span class="badge-status badge-<?php echo $o['payment_status']==='paid'?'success':($o['payment_status']==='refunded'?'secondary':($o['payment_status']==='failed'?'danger':'warning')); ?>">
+                                    <span class="badge-status badge-<?php echo $o['payment_status']==='paid'?'success':($o['payment_status']==='refunded'?'secondary':'danger'); ?>">
                                         <?php echo e(PAYMENT_STATUS_LABELS[$o['payment_status']] ?? $o['payment_status']); ?>
                                     </span>
                                 </td>

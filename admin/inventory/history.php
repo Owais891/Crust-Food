@@ -11,7 +11,9 @@ require_once __DIR__ . '/../../includes/role_check.php';
 
 $pdo = db();
 
-$id = (int)($_GET['id'] ?? 0);
+$idInput = $_GET['id'] ?? '';
+$idValue = is_scalar($idInput) ? filter_var((string)$idInput, FILTER_VALIDATE_INT) : false;
+$id = $idValue === false ? 0 : (int)$idValue;
 $item = find('inventory_items', $id);
 if (!$item) {
     set_flash('error', 'Inventory item not found.');
@@ -34,25 +36,6 @@ $txnLabels = [
     'damage'     => 'Damage',
     'adjustment' => 'Adjustment',
 ];
-
-/* Running balance (oldest → newest) */
-$balanceStmt = $pdo->prepare(
-    "SELECT type, quantity FROM inventory_transactions
-     WHERE item_id = ?
-     ORDER BY created_at ASC, id ASC"
-);
-$balanceStmt->execute([$id]);
-$running = 0.0;
-foreach ($balanceStmt->fetchAll() as $b) {
-    if ($b['type'] === 'purchase') {
-        $running += (float)$b['quantity'];
-    } elseif ($b['type'] === 'adjustment') {
-        // Adjustment qty is stored positive (abs). Sign depends on current vs previous balance — not stored.
-        // We can't perfectly reverse-engineer signed adjustment from history alone; rely on item.quantity as the authoritative end value.
-    } else {
-        $running -= (float)$b['quantity'];
-    }
-}
 
 $page_title = 'Stock History';
 $active     = 'inventory';
@@ -126,12 +109,15 @@ require __DIR__ . '/../../includes/header.php';
                     </thead>
                     <tbody>
                         <?php foreach ($transactions as $t):
-                            $sign = ($t['type'] === 'purchase' || $t['type'] === 'adjustment') ? '+' : '-';
+                            $movementQuantity = (float)$t['quantity'];
+                            $sign = $t['type'] === 'adjustment'
+                                ? ($movementQuantity < 0 ? '-' : '+')
+                                : ($t['type'] === 'purchase' ? '+' : '-');
                         ?>
                             <tr>
                                 <td><?php echo e(fmt_datetime($t['created_at'])); ?></td>
                                 <td><span class="txn-<?php echo e($t['type']); ?>"><?php echo e($txnLabels[$t['type']] ?? $t['type']); ?></span></td>
-                                <td class="txn-<?php echo e($t['type']); ?>"><?php echo e($sign . rtrim(rtrim(number_format((float)$t['quantity'], 3), '0'), '.')); ?> <?php echo e($item['unit']); ?></td>
+                                <td class="txn-<?php echo e($t['type']); ?>"><?php echo e($sign . rtrim(rtrim(number_format(abs($movementQuantity), 3), '0'), '.')); ?> <?php echo e($item['unit']); ?></td>
                                 <td><?php echo $t['unit_cost'] > 0 ? money($t['unit_cost']) : '—'; ?></td>
                                 <td><?php echo e($t['reference'] ?: '—'); ?></td>
                                 <td><?php echo e($t['note'] ?: '—'); ?></td>

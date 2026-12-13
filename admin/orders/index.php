@@ -220,7 +220,7 @@ require __DIR__ . '/../../includes/header.php';
                                 <td class="fw-600"><?php echo money($o['total']); ?></td>
                                 <td>
                                     <?php
-                                    $payColor = ['pending' => 'warning', 'paid' => 'success', 'failed' => 'danger', 'refunded' => 'secondary'];
+                                    $payColor = ['paid' => 'success', 'failed' => 'danger', 'refunded' => 'secondary'];
                                     ?>
                                     <span class="badge-status badge-<?php echo $payColor[$o['payment_status']] ?? 'secondary'; ?>">
                                         <?php echo e(PAYMENT_STATUS_LABELS[$o['payment_status']] ?? $o['payment_status']); ?>
