@@ -22,7 +22,7 @@ $errors = [];
 $form = [
     'name'           => $supplier['name'],
     'contact_person' => $supplier['contact_person'] ?? '',
-    'phone'          => $supplier['phone'] ?? '',
+    'phone'          => preg_replace('/\D/', '', $supplier['phone'] ?? ''),
     'email'          => $supplier['email'] ?? '',
     'address'        => $supplier['address'] ?? '',
     'outstanding'    => $supplier['outstanding'],
@@ -34,7 +34,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $form['name']           = trim($_POST['name'] ?? '');
     $form['contact_person'] = trim($_POST['contact_person'] ?? '');
-    $form['phone']          = trim($_POST['phone'] ?? '');
+    $phoneInput = $_POST['phone'] ?? '';
+    $form['phone'] = is_scalar($phoneInput) ? trim((string)$phoneInput) : '';
     $form['email']          = trim($_POST['email'] ?? '');
     $form['address']        = trim($_POST['address'] ?? '');
     $form['outstanding']    = trim($_POST['outstanding'] ?? '0');
@@ -47,6 +48,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($form['email'] !== '' && !filter_var($form['email'], FILTER_VALIDATE_EMAIL)) {
         $errors[] = 'Email address is invalid.';
+    }
+    if (!is_scalar($phoneInput)
+        || ($form['phone'] !== '' && !preg_match('/^[0-9]{11}$/D', $form['phone']))) {
+        $errors[] = 'Phone number must contain exactly 11 digits.';
     }
     if ($form['outstanding'] !== '' && (!is_numeric($form['outstanding']) || (float)$form['outstanding'] < 0)) {
         $errors[] = 'Outstanding balance must be a non-negative number.';
@@ -124,8 +129,11 @@ require __DIR__ . '/../../includes/header.php';
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Phone</label>
-                            <input type="text" name="phone" class="form-control"
+                            <input type="tel" name="phone" class="form-control" inputmode="numeric"
+                                   pattern="[0-9]{11}" title="Enter exactly 11 digits."
+                                   oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11)"
                                    value="<?php echo e($form['phone']); ?>">
+                            <small class="text-muted fs-7">Enter exactly 11 digits, without spaces or dashes.</small>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Email</label>

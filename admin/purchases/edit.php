@@ -40,9 +40,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($supplierId <= 0) {
         $errors[] = 'Please select a supplier.';
     } else {
-        $chk = $pdo->prepare('SELECT 1 FROM suppliers WHERE id = ?');
+        $chk = $pdo->prepare("SELECT status FROM suppliers WHERE id = ?");
         $chk->execute([$supplierId]);
-        if (!$chk->fetch()) {
+        $selectedSupplierStatus = $chk->fetchColumn();
+        if ($selectedSupplierStatus === false
+            || ($selectedSupplierStatus !== 'active' && $supplierId !== (int)$purchase['supplier_id'])) {
             $errors[] = 'Selected supplier does not exist.';
         }
     }
@@ -135,7 +137,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 /* ----------------------------------------------------------------
  |  Load data
  +----------------------------------------------------------------*/
-$suppliers = $pdo->query("SELECT id, name, contact_person FROM suppliers WHERE status = 'active' ORDER BY name ASC")->fetchAll();
+$suppliersStmt = $pdo->prepare(
+    "SELECT id, name, contact_person, status
+     FROM suppliers
+     WHERE status = 'active' OR id = ?
+     ORDER BY name ASC"
+);
+$suppliersStmt->execute([(int)$purchase['supplier_id']]);
+$suppliers = $suppliersStmt->fetchAll();
 $items     = $pdo->query("SELECT id, name, unit, unit_cost FROM inventory_items WHERE status = 'active' ORDER BY name ASC")->fetchAll();
 
 $existingItemsStmt = $pdo->prepare(
@@ -229,6 +238,7 @@ require __DIR__ . '/../../includes/header.php';
                                 <?php echo (int)$purchase['supplier_id'] === (int)$s['id'] ? 'selected' : ''; ?>>
                                 <?php echo e($s['name']); ?>
                                 <?php echo $s['contact_person'] ? ' (' . e($s['contact_person']) . ')' : ''; ?>
+                                <?php echo $s['status'] === 'inactive' ? ' — Inactive (existing purchase)' : ''; ?>
                             </option>
                         <?php endforeach; ?>
                     </select>

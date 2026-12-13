@@ -1,7 +1,7 @@
 <?php
 /**
  * CRUST FOOD - Update order status (POST endpoint).
- * Handles inventory deduction when an order is completed or delivered.
+ * Handles inventory deduction when order preparation starts.
  *
  * Permission rules:
  *  - orders.manage → any valid status transition.
@@ -100,14 +100,16 @@ if ($status === 'cancelled') {
 try {
     $pdo->beginTransaction();
 
-    // Deduct inventory only when an order is actually completed or delivered.
-    if (in_array($status, ['completed', 'delivered'], true) && (int)$order['inventory_deducted'] === 0) {
+    // Deduct inventory when preparation starts, with a fallback for direct completion.
+    if (in_array($status, ['preparing', 'completed', 'delivered'], true)
+        && (int)$order['inventory_deducted'] === 0) {
         // commit nothing yet; the helper runs its own transaction so we commit ours first
         $pdo->commit();
 
         $result = deduct_inventory_for_order($orderId);
         if (!$result['success']) {
-            set_flash('error', 'Could not complete order: ' . $result['message']);
+            $action = $status === 'preparing' ? 'start preparing order' : 'complete order';
+            set_flash('error', 'Could not ' . $action . ': ' . $result['message']);
             $back = ($_POST['return'] ?? '') === 'kitchen'
                 ? BASE_URL . '/admin/kitchen/'
                 : BASE_URL . '/admin/orders/view.php?id=' . $orderId;

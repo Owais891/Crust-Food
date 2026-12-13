@@ -170,6 +170,16 @@ function money($amount)
     return $symbol . number_format((float)$amount, 0, '.', ',');
 }
 
+/** Get the settlement status for a supplier purchase. */
+function purchase_payment_status(float $total, float $paid): string
+{
+    if (round($total - $paid, 2) <= 0) {
+        return 'paid';
+    }
+
+    return $paid > 0 ? 'partial' : 'unpaid';
+}
+
 /** Calculate and validate an order discount applied to the item subtotal. */
 function calculate_order_discount($subtotal, $value, $type)
 {

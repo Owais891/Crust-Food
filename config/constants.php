@@ -73,6 +73,18 @@ define('PAYMENT_STATUS_LABELS', [
     'refunded' => 'Refunded',
 ]);
 
+define('PURCHASE_PAYMENT_STATUS_LABELS', [
+    'paid'    => 'Paid',
+    'partial' => 'Partially Paid',
+    'unpaid'  => 'Unpaid',
+]);
+
+define('PURCHASE_PAYMENT_STATUS_COLORS', [
+    'paid'    => 'success',
+    'partial' => 'warning',
+    'unpaid'  => 'danger',
+]);
+
 define('TABLE_STATUSES', ['available', 'occupied', 'reserved', 'cleaning']);
 
 define('TABLE_STATUS_LABELS', [

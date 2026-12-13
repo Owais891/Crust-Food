@@ -187,6 +187,7 @@ require __DIR__ . '/../../includes/header.php';
                             <th>Total</th>
                             <th>Paid</th>
                             <th>Due</th>
+                            <th>Payment Status</th>
                             <th>Status</th>
                             <th>Date</th>
                             <th class="text-end" style="width:170px;">Actions</th>
@@ -194,7 +195,8 @@ require __DIR__ . '/../../includes/header.php';
                     </thead>
                     <tbody>
                         <?php foreach ($purchases as $p):
-                            $due = (float)$p['total'] - (float)$p['paid'];
+                            $due = max(0, round((float)$p['total'] - (float)$p['paid'], 2));
+                            $paymentStatus = purchase_payment_status((float)$p['total'], (float)$p['paid']);
                         ?>
                             <tr>
                                 <td class="fw-600"><?php echo e($p['purchase_number']); ?></td>
@@ -203,6 +205,11 @@ require __DIR__ . '/../../includes/header.php';
                                 <td class="fw-600"><?php echo money($p['total']); ?></td>
                                 <td><?php echo money($p['paid']); ?></td>
                                 <td <?php echo $due > 0 ? 'class="text-danger fw-600"' : ''; ?>><?php echo money($due); ?></td>
+                                <td>
+                                    <span class="badge-status badge-<?php echo PURCHASE_PAYMENT_STATUS_COLORS[$paymentStatus]; ?>">
+                                        <?php echo e(PURCHASE_PAYMENT_STATUS_LABELS[$paymentStatus]); ?>
+                                    </span>
+                                </td>
                                 <td>
                                     <span class="badge-status badge-<?php echo $statusColors[$p['status']] ?? 'secondary'; ?>">
                                         <?php echo e($statusLabels[$p['status']] ?? $p['status']); ?>

@@ -40,8 +40,8 @@ $menu = [
     </div>
 
     <nav class="sidebar-nav" aria-label="Admin sections">
-        <?php foreach ($menu as $item):
-            list($key, $label, $icon, $url, $perm) = $item;
+        <?php foreach ($menu as $menuItem):
+            list($key, $label, $icon, $url, $perm) = $menuItem;
             if (!can($perm)) continue;
             $isActive = ($active === $key);
         ?>

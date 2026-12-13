@@ -26,7 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $form['name']           = trim($_POST['name'] ?? '');
     $form['contact_person'] = trim($_POST['contact_person'] ?? '');
-    $form['phone']          = trim($_POST['phone'] ?? '');
+    $phoneInput = $_POST['phone'] ?? '';
+    $form['phone'] = is_scalar($phoneInput) ? trim((string)$phoneInput) : '';
     $form['email']          = trim($_POST['email'] ?? '');
     $form['address']        = trim($_POST['address'] ?? '');
     $form['status']         = in_array($_POST['status'] ?? '', ['active', 'inactive'], true) ? $_POST['status'] : 'active';
@@ -38,6 +39,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($form['email'] !== '' && !filter_var($form['email'], FILTER_VALIDATE_EMAIL)) {
         $errors[] = 'Email address is invalid.';
+    }
+    if (!is_scalar($phoneInput)
+        || ($form['phone'] !== '' && !preg_match('/^[0-9]{11}$/D', $form['phone']))) {
+        $errors[] = 'Phone number must contain exactly 11 digits.';
     }
     if ($form['contact_person'] !== '' && mb_strlen($form['contact_person']) > 100) {
         $errors[] = 'Contact person name must not exceed 100 characters.';
@@ -115,9 +120,12 @@ require __DIR__ . '/../../includes/header.php';
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Phone</label>
-                            <input type="text" name="phone" class="form-control"
+                            <input type="tel" name="phone" class="form-control" inputmode="numeric"
+                                   pattern="[0-9]{11}" title="Enter exactly 11 digits."
+                                   oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11)"
                                    value="<?php echo e($form['phone']); ?>"
-                                   placeholder="03xx-xxxxxxx">
+                                   placeholder="11 digits">
+                            <small class="text-muted fs-7">Enter exactly 11 digits, without spaces or dashes.</small>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Email</label>

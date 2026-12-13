@@ -22,28 +22,49 @@ if ($id <= 0) {
     redirect(BASE_URL . '/admin/suppliers/');
 }
 
-$supplier = find('suppliers', $id);
-if (!$supplier) {
-    set_flash('error', 'Supplier not found.');
-    redirect(BASE_URL . '/admin/suppliers/');
-}
-
 $pdo = db();
 
 try {
-    $stmt = $pdo->prepare('DELETE FROM suppliers WHERE id = ?');
-    $stmt->execute([$id]);
+    $pdo->beginTransaction();
 
-    log_activity('Delete Supplier', 'suppliers', 'Deleted supplier: ' . $supplier['name'] . ' (ID #' . $id . ')');
-    set_flash('success', 'Supplier "' . $supplier['name'] . '" deleted successfully.');
-} catch (PDOException $e) {
-    if ($e->getCode() === '23000' || strpos((string)$e->getMessage(), '1451') !== false) {
-        set_flash('error', 'Cannot delete supplier "' . $supplier['name'] . '" because it has purchases linked to it. Set the supplier to Inactive instead.');
+    $lockStmt = $pdo->prepare('SELECT id, name, outstanding FROM suppliers WHERE id = ? FOR UPDATE');
+    $lockStmt->execute([$id]);
+    $supplier = $lockStmt->fetch();
+    if (!$supplier) {
+        $pdo->rollBack();
+        set_flash('error', 'Supplier not found.');
+        redirect(BASE_URL . '/admin/suppliers/');
+    }
+
+    $purchaseCountStmt = $pdo->prepare('SELECT COUNT(*) FROM purchases WHERE supplier_id = ?');
+    $purchaseCountStmt->execute([$id]);
+    $purchaseCount = (int)$purchaseCountStmt->fetchColumn();
+    $paymentCountStmt = $pdo->prepare('SELECT COUNT(*) FROM supplier_payments WHERE supplier_id = ?');
+    $paymentCountStmt->execute([$id]);
+    $paymentCount = (int)$paymentCountStmt->fetchColumn();
+
+    if ($purchaseCount > 0 || $paymentCount > 0 || (float)$supplier['outstanding'] > 0) {
+        $pdo->prepare("UPDATE suppliers SET status = 'inactive', updated_at = NOW() WHERE id = ?")
+            ->execute([$id]);
+        $pdo->commit();
+
+        log_activity('Archive Supplier', 'suppliers', 'Archived supplier: ' . $supplier['name'] . ' (ID #' . $id . ')');
+        set_flash(
+            'success',
+            'Supplier "' . $supplier['name'] . '" was archived because it has purchase or payment history, or an outstanding balance. Those records were preserved.'
+        );
     } else {
-        set_flash('error', 'Could not delete supplier. ' . $e->getMessage());
+        $pdo->prepare('DELETE FROM suppliers WHERE id = ?')->execute([$id]);
+        $pdo->commit();
+
+        log_activity('Delete Supplier', 'suppliers', 'Deleted supplier: ' . $supplier['name'] . ' (ID #' . $id . ')');
+        set_flash('success', 'Supplier "' . $supplier['name'] . '" deleted successfully.');
     }
 } catch (Throwable $e) {
-    set_flash('error', 'Unexpected error: ' . $e->getMessage());
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    set_flash('error', 'Could not delete supplier. ' . $e->getMessage());
 }
 
 redirect(BASE_URL . '/admin/suppliers/');

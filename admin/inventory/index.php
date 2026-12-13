@@ -43,8 +43,28 @@ if (!in_array($tab, ['items', 'categories', 'recipes', 'movements'], true)) {
 $where  = [];
 $params = [];
 if ($search !== '') {
-    $where[]  = 'i.name LIKE ?';
-    $params[] = '%' . $search . '%';
+    $searchTerms = [$search];
+    if (mb_strlen($search) > 3 && preg_match('/s$/i', $search)) {
+        $searchTerms[] = mb_substr($search, 0, mb_strlen($search) - 1);
+    }
+
+    $searchConditions = [];
+    foreach ($searchTerms as $searchTerm) {
+        $searchPattern = '%' . $searchTerm . '%';
+        $searchConditions[] = 'i.name LIKE ?';
+        $params[] = $searchPattern;
+    }
+    foreach ($searchTerms as $searchTerm) {
+        $searchConditions[] = 'EXISTS (
+            SELECT 1
+            FROM recipe_ingredients ri
+            JOIN recipes r ON r.id = ri.recipe_id
+            JOIN food_items f ON f.id = r.food_id
+            WHERE ri.item_id = i.id AND f.name LIKE ?
+        )';
+        $params[] = '%' . $searchTerm . '%';
+    }
+    $where[] = '(' . implode(' OR ', $searchConditions) . ')';
 }
 if ($catFilter > 0) {
     $where[]  = 'i.category_id = ?';
@@ -195,9 +215,15 @@ require __DIR__ . '/../../includes/header.php';
             <form method="GET" class="filter-bar d-flex flex-wrap gap-3 align-items-end">
                 <input type="hidden" name="tab" value="items">
                 <div class="form-group flex-grow-1" style="min-width:220px;">
-                    <label class="form-label">Search</label>
-                    <input type="text" name="search" class="form-control"
-                           placeholder="Item name..." value="<?php echo e($search); ?>">
+                    <label class="form-label" for="inventory-search">Search</label>
+                    <div class="search-autocomplete">
+                        <input type="text" id="inventory-search" name="search" class="form-control"
+                               placeholder="Inventory item or menu food..." value="<?php echo e($search); ?>"
+                               autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                               aria-controls="inventory-search-suggestions">
+                        <div id="inventory-search-suggestions" class="search-suggestions" role="listbox" hidden></div>
+                    </div>
+                    <small class="text-muted">Searching a menu food also shows its recipe ingredients.</small>
                 </div>
                 <div class="form-group" style="min-width:200px;">
                     <label class="form-label">Category</label>
@@ -227,6 +253,113 @@ require __DIR__ . '/../../includes/header.php';
             </form>
         </div>
     </div>
+
+    <script>
+    (function() {
+        const input = document.getElementById('inventory-search');
+        const suggestionList = document.getElementById('inventory-search-suggestions');
+        const suggestUrl = <?php echo json_encode(BASE_URL . '/api/inventory/suggest.php'); ?>;
+        let debounceTimer = null;
+        let requestId = 0;
+        let suggestions = [];
+        let activeIndex = -1;
+
+        function closeSuggestions() {
+            suggestionList.hidden = true;
+            suggestionList.replaceChildren();
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+            suggestions = [];
+            activeIndex = -1;
+        }
+
+        function selectSuggestion(name) {
+            input.value = name;
+            closeSuggestions();
+        }
+
+        function renderSuggestions(names) {
+            closeSuggestions();
+            if (!names.length) return;
+
+            suggestions = names;
+            names.forEach(function(name, index) {
+                const option = document.createElement('button');
+                option.type = 'button';
+                option.className = 'search-suggestion';
+                option.id = 'inventory-search-option-' + index;
+                option.setAttribute('role', 'option');
+                option.setAttribute('aria-selected', 'false');
+                option.textContent = name;
+                option.addEventListener('mousedown', function(event) {
+                    event.preventDefault();
+                });
+                option.addEventListener('click', function() {
+                    selectSuggestion(name);
+                });
+                suggestionList.appendChild(option);
+            });
+
+            suggestionList.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        input.addEventListener('input', function() {
+            const query = input.value.trim();
+            const currentRequestId = ++requestId;
+            window.clearTimeout(debounceTimer);
+            closeSuggestions();
+            if (!query) return;
+
+            debounceTimer = window.setTimeout(async function() {
+                try {
+                    const response = await fetch(suggestUrl + '?q=' + encodeURIComponent(query), {
+                        credentials: 'same-origin'
+                    });
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    const data = await response.json();
+                    if (currentRequestId !== requestId) return;
+                    if (!data.success || !Array.isArray(data.names)) {
+                        throw new Error('Invalid inventory suggestions response.');
+                    }
+                    renderSuggestions(data.names);
+                } catch (err) {
+                    if (currentRequestId === requestId) {
+                        console.warn('Inventory search suggestions failed:', err);
+                    }
+                }
+            }, 200);
+        });
+
+        input.addEventListener('keydown', function(event) {
+            if (!suggestions.length) return;
+
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const direction = event.key === 'ArrowDown' ? 1 : -1;
+                activeIndex = activeIndex === -1
+                    ? (direction === 1 ? 0 : suggestions.length - 1)
+                    : (activeIndex + direction + suggestions.length) % suggestions.length;
+                suggestionList.querySelectorAll('[role="option"]').forEach(function(option, index) {
+                    const isActive = index === activeIndex;
+                    option.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                    if (isActive) input.setAttribute('aria-activedescendant', option.id);
+                });
+            } else if (event.key === 'Enter' && activeIndex >= 0) {
+                event.preventDefault();
+                selectSuggestion(suggestions[activeIndex]);
+            } else if (event.key === 'Escape') {
+                closeSuggestions();
+            }
+        });
+
+        document.addEventListener('click', function(event) {
+            if (!suggestionList.contains(event.target) && event.target !== input) {
+                closeSuggestions();
+            }
+        });
+    })();
+    </script>
 
     <div class="crust-card">
         <div class="card-header">
@@ -408,7 +541,7 @@ require __DIR__ . '/../../includes/header.php';
                 <div class="empty-state">
                     <i class="fa-solid fa-book-open"></i>
                     <h5>No recipes yet</h5>
-                    <p>Create a recipe to enable automatic stock deduction on order completion.</p>
+                    <p>Create recipes for menu foods to track their ingredients. Stock is deducted when an order moves to Preparing.</p>
                 </div>
             <?php else: ?>
                 <div class="table-responsive">

@@ -279,7 +279,7 @@ require __DIR__ . '/../../includes/header.php';
                     <div class="empty-state">
                         <i class="fa-solid fa-basket-shopping"></i>
                         <h5>No ingredients yet</h5>
-                        <p>Add ingredients below. Their stock will be auto-deducted when an order for "<?php echo e($food['name']); ?>" is completed.</p>
+                        <p>Add ingredients below. Their stock will be deducted when an order for "<?php echo e($food['name']); ?>" moves to Preparing.</p>
                     </div>
                 <?php else: ?>
                     <div class="table-responsive">
@@ -383,9 +383,9 @@ require __DIR__ . '/../../includes/header.php';
         <div class="crust-card">
             <div class="card-header"><h5><i class="fa-solid fa-circle-info me-2 text-warning"></i>How recipes work</h5></div>
             <div class="card-body fs-7">
-                <p><i class="fa-solid fa-check text-success me-2"></i>Each ingredient's stock is automatically deducted when an order for this food item is marked as <b>completed</b>.</p>
+                <p><i class="fa-solid fa-check text-success me-2"></i>Each ingredient's stock is automatically deducted when an order for this food item moves to <b>Preparing</b>.</p>
                 <p><i class="fa-solid fa-check text-success me-2"></i>Quantity is per single serving (multiplied by the number of servings ordered).</p>
-                <p class="mb-0"><i class="fa-solid fa-check text-success me-2"></i>If stock is insufficient, the order cannot be completed until restocked.</p>
+                <p class="mb-0"><i class="fa-solid fa-check text-success me-2"></i>If stock is insufficient, the order cannot move to Preparing until restocked.</p>
             </div>
         </div>
     </div>

@@ -43,6 +43,16 @@ $itemsStmt = $pdo->prepare(
 $itemsStmt->execute([$id]);
 $items = $itemsStmt->fetchAll();
 
+$paymentsStmt = $pdo->prepare(
+    "SELECT sp.*, u.name AS recorded_by_name
+     FROM supplier_payments sp
+     LEFT JOIN users u ON u.id = sp.recorded_by
+     WHERE sp.purchase_id = ?
+     ORDER BY sp.created_at DESC, sp.id DESC"
+);
+$paymentsStmt->execute([$id]);
+$supplierPayments = $paymentsStmt->fetchAll();
+
 $statusLabels = [
     'pending'   => 'Pending',
     'received'  => 'Received',
@@ -54,7 +64,8 @@ $statusColors = [
     'cancelled' => 'danger',
 ];
 
-$due = (float)$purchase['total'] - (float)$purchase['paid'];
+$due = max(0, round((float)$purchase['total'] - (float)$purchase['paid'], 2));
+$paymentStatus = purchase_payment_status((float)$purchase['total'], (float)$purchase['paid']);
 
 $page_title = 'Purchase ' . $purchase['purchase_number'];
 $active     = 'purchases';
@@ -68,10 +79,18 @@ require __DIR__ . '/../../includes/header.php';
             <span class="badge-status badge-<?php echo $statusColors[$purchase['status']] ?? 'secondary'; ?> ms-2">
                 <?php echo e($statusLabels[$purchase['status']] ?? $purchase['status']); ?>
             </span>
+            <span class="badge-status badge-<?php echo PURCHASE_PAYMENT_STATUS_COLORS[$paymentStatus]; ?> ms-1">
+                <?php echo e(PURCHASE_PAYMENT_STATUS_LABELS[$paymentStatus]); ?>
+            </span>
         </h2>
         <p class="breadcrumb-mini"><a href="<?php echo BASE_URL; ?>/admin/purchases/">Purchases</a> &rsaquo; <?php echo e($purchase['purchase_number']); ?></p>
     </div>
     <div class="d-flex gap-2">
+        <?php if ($purchase['status'] === 'received' && $due > 0): ?>
+            <button type="button" class="btn-crust" data-bs-toggle="modal" data-bs-target="#supplierPaymentModal">
+                <i class="fa-solid fa-money-bill-wave"></i> Record Payment
+            </button>
+        <?php endif; ?>
         <?php if ($purchase['status'] === 'pending'): ?>
             <form method="POST" action="<?php echo BASE_URL; ?>/admin/purchases/receive.php"
                   onsubmit="return confirm('Receive this purchase? Stock will be added to inventory and supplier outstanding balance updated by <?php echo e(money($due)); ?>.');">
@@ -194,7 +213,49 @@ require __DIR__ . '/../../includes/header.php';
                             <?php echo money($due); ?>
                         </td>
                     </tr>
+                    <tr>
+                        <td class="text-muted">Payment Status</td>
+                        <td class="text-end">
+                            <span class="badge-status badge-<?php echo PURCHASE_PAYMENT_STATUS_COLORS[$paymentStatus]; ?>">
+                                <?php echo e(PURCHASE_PAYMENT_STATUS_LABELS[$paymentStatus]); ?>
+                            </span>
+                        </td>
+                    </tr>
                 </table>
+            </div>
+        </div>
+
+        <div class="crust-card mt-3">
+            <div class="card-header"><h5><i class="fa-solid fa-clock-rotate-left text-warning me-2"></i>Payment History</h5></div>
+            <div class="card-body">
+                <?php if (!$supplierPayments): ?>
+                    <p class="text-muted mb-0">No supplier payments recorded yet.</p>
+                <?php else: ?>
+                    <div class="table-responsive">
+                        <table class="table-crust">
+                            <thead>
+                                <tr>
+                                    <th>Amount</th>
+                                    <th>Method</th>
+                                    <th>Reference</th>
+                                    <th>Recorded by</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($supplierPayments as $payment): ?>
+                                    <tr>
+                                        <td class="fw-600 text-success"><?php echo money($payment['amount']); ?></td>
+                                        <td><?php echo e(PAYMENT_METHOD_LABELS[$payment['method']] ?? $payment['method']); ?></td>
+                                        <td><?php echo e($payment['reference'] ?: '—'); ?></td>
+                                        <td><?php echo e($payment['recorded_by_name'] ?: '—'); ?></td>
+                                        <td><?php echo e(fmt_datetime($payment['created_at'])); ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -210,5 +271,51 @@ require __DIR__ . '/../../includes/header.php';
         <?php endif; ?>
     </div>
 </div>
+
+<?php if ($purchase['status'] === 'received' && $due > 0): ?>
+<div class="modal fade" id="supplierPaymentModal" tabindex="-1" aria-labelledby="supplierPaymentModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" action="<?php echo BASE_URL; ?>/admin/purchases/pay.php">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="id" value="<?php echo (int)$purchase['id']; ?>">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="supplierPaymentModalLabel">Record Supplier Payment</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-3">Remaining due: <strong><?php echo money($due); ?></strong></p>
+                    <div class="mb-3">
+                        <label class="form-label">Amount <span class="required">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text"><?php echo e(setting('currency_symbol', 'Rs ')); ?></span>
+                            <input type="number" name="amount" class="form-control" min="0.01"
+                                   max="<?php echo number_format($due, 2, '.', ''); ?>"
+                                   step="0.01" value="<?php echo number_format($due, 2, '.', ''); ?>" required>
+                        </div>
+                        <small class="text-muted">You can enter a partial payment or pay the full remaining amount.</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Payment Method <span class="required">*</span></label>
+                        <select name="method" class="form-select" required>
+                            <?php foreach (PAYMENT_METHODS as $method): ?>
+                                <option value="<?php echo e($method); ?>"><?php echo e(PAYMENT_METHOD_LABELS[$method]); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">Reference / Transaction ID</label>
+                        <input type="text" name="reference" class="form-control" maxlength="150">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-outline-crust" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn-crust"><i class="fa-solid fa-check"></i> Save Payment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <?php require __DIR__ . '/../../includes/footer.php';

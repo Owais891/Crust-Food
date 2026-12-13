@@ -138,7 +138,7 @@ function deduct_inventory_for_order($orderId)
                 $itemId,
                 $d['need'],
                 'Order #' . $orderId,
-                'Auto-deducted on order completion',
+                'Auto-deducted when order preparation begins',
                 $_SESSION['user_id'] ?? null,
             ]);
         }

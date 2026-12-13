@@ -25,7 +25,7 @@ $itemStmt = $pdo->prepare(
      WHERE id = ?'
 );
 $itemStmt->execute([$id]);
-$item = $itemStmt->fetch();
+$item = $itemStmt->fetch(PDO::FETCH_ASSOC);
 if (!$item) {
     set_flash('error', 'Inventory item not found.');
     redirect(BASE_URL . '/admin/inventory/?tab=items');
@@ -124,7 +124,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  FOR UPDATE'
             );
             $lockStmt->execute([$id]);
-            $lockedItem = $lockStmt->fetch();
+            $lockedItem = $lockStmt->fetch(PDO::FETCH_ASSOC);
             if (!$lockedItem) {
                 $pdo->rollBack();
                 set_flash('error', 'Inventory item no longer exists.');

@@ -30,7 +30,23 @@ if ($id <= 0) {
 $pdo = db();
 
 try {
+    $supplierLookup = $pdo->prepare('SELECT supplier_id FROM purchases WHERE id = ?');
+    $supplierLookup->execute([$id]);
+    $supplierId = $supplierLookup->fetchColumn();
+    if ($supplierId === false) {
+        set_flash('error', 'Purchase not found.');
+        redirect(BASE_URL . '/admin/purchases/');
+    }
+
     $pdo->beginTransaction();
+
+    $supplierLock = $pdo->prepare('SELECT id FROM suppliers WHERE id = ? FOR UPDATE');
+    $supplierLock->execute([(int)$supplierId]);
+    if (!$supplierLock->fetch()) {
+        $pdo->rollBack();
+        set_flash('error', 'The supplier for this purchase could not be found.');
+        redirect(BASE_URL . '/admin/purchases/view.php?id=' . $id);
+    }
 
     // Lock purchase row
     $purStmt = $pdo->prepare('SELECT * FROM purchases WHERE id = ? FOR UPDATE');
@@ -41,6 +57,12 @@ try {
         $pdo->rollBack();
         set_flash('error', 'Purchase not found.');
         redirect(BASE_URL . '/admin/purchases/');
+    }
+
+    if ((int)$purchase['supplier_id'] !== (int)$supplierId) {
+        $pdo->rollBack();
+        set_flash('error', 'The supplier changed while processing. Please retry receiving the purchase.');
+        redirect(BASE_URL . '/admin/purchases/view.php?id=' . $id);
     }
 
     if ($purchase['status'] !== 'pending') {

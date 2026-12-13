@@ -28,10 +28,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($supplierId <= 0) {
         $errors[] = 'Please select a supplier.';
     } else {
-        $chk = $pdo->prepare('SELECT 1 FROM suppliers WHERE id = ?');
+        $chk = $pdo->prepare("SELECT 1 FROM suppliers WHERE id = ? AND status = 'active'");
         $chk->execute([$supplierId]);
         if (!$chk->fetch()) {
-            $errors[] = 'Selected supplier does not exist.';
+            $errors[] = 'Selected supplier does not exist or is inactive.';
         }
     }
 
@@ -248,6 +248,7 @@ require __DIR__ . '/../../includes/header.php';
                 <div class="card-body fs-7">
                     <p><i class="fa-solid fa-check text-success me-2"></i>Purchase is created with status <b>Pending</b>. Stock is <b>not</b> added yet.</p>
                     <p><i class="fa-solid fa-check text-success me-2"></i>Click <b>Receive Stock</b> on the purchase page to add stock and update the supplier's outstanding balance.</p>
+                    <p><i class="fa-solid fa-check text-success me-2"></i>After receiving stock, use <b>Record Payment</b> to enter full or partial supplier payments. The status changes to <b>Paid</b> when the remaining due reaches zero.</p>
                     <p class="mb-0"><i class="fa-solid fa-check text-success me-2"></i>You can edit the purchase while it remains pending.</p>
                 </div>
             </div>
