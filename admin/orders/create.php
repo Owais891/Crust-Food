@@ -59,9 +59,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect(BASE_URL . '/admin/orders/create.php');
         }
         $customerName = $selectedCustomer['name'];
-        $customerPh = $selectedCustomer['phone'];
-    } elseif (($customerName === '') !== ($customerPh === '')) {
-        set_flash('error', 'Enter both the customer name and phone, or leave both blank for an anonymous walk-in.');
+        $customerPh = preg_replace('/\D+/', '', (string)$selectedCustomer['phone']);
+    }
+
+    if ($customerName === '' || $customerPh === '') {
+        set_flash('error', 'Customer name and phone are required.');
+        redirect(BASE_URL . '/admin/orders/create.php');
+    }
+
+    if (!preg_match('/^[0-9]{1,11}$/D', $customerPh)) {
+        set_flash('error', 'Customer phone must contain only digits and be no more than 11 digits.');
         redirect(BASE_URL . '/admin/orders/create.php');
     }
 
@@ -192,12 +199,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($customerId === 0 && $customerName !== '' && $customerPh !== '') {
-            $generatedPassword = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
             $customerInsert = $pdo->prepare(
-                "INSERT INTO customers (name, email, phone, password, status, created_at, updated_at)
-                 VALUES (?, NULL, ?, ?, 'active', NOW(), NOW())"
+                "INSERT INTO customers (name, email, phone, status, created_at, updated_at)
+                 VALUES (?, NULL, ?, 'active', NOW(), NOW())"
             );
-            $customerInsert->execute([$customerName, $customerPh, $generatedPassword]);
+            $customerInsert->execute([$customerName, $customerPh]);
             $customerId = (int)$pdo->lastInsertId();
         }
 
@@ -295,7 +301,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     log_activity('create', 'orders', "Created order $orderNumber (total {$total})");
     set_flash('success', "Order {$orderNumber} paid and sent to the kitchen.");
-    redirect(BASE_URL . '/admin/orders/print.php?id=' . $newOrderId . '&auto=1');
+    redirect(BASE_URL . '/admin/orders/print.php?id=' . $newOrderId);
 }
 
 /* ----------------------------------------------------------------
@@ -445,27 +451,30 @@ require __DIR__ . '/../../includes/header.php';
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label" for="customerSelect">Existing Customer</label>
+                        <label class="form-label" for="customerSelect">Existing Customer (optional)</label>
                         <select name="customer_id" id="customerSelect" class="form-select">
-                            <option value="">New customer / walk-in</option>
+                        <option value="">New Customer / Walk-in / Other</option>
                             <?php foreach ($customers as $customer): ?>
+                            <?php $customerPhoneDigits = preg_replace('/\D+/', '', (string)$customer['phone']); ?>
                                 <option value="<?php echo (int)$customer['id']; ?>"
                                         data-name="<?php echo e($customer['name']); ?>"
-                                        data-phone="<?php echo e($customer['phone']); ?>">
-                                    <?php echo e($customer['name']); ?> · <?php echo e($customer['phone']); ?>
+                                    data-phone="<?php echo e($customerPhoneDigits); ?>">
+                                <?php echo e($customer['name']); ?> · <?php echo e($customerPhoneDigits); ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
-                        <small class="text-muted">Select an existing customer, or enter name and phone below to create a record.</small>
+                        <small class="text-muted">Choose a saved customer, or keep this option selected and enter their required details below.</small>
                     </div>
                     <div class="row g-2">
                         <div class="col-md-6">
-                            <label class="form-label" for="customerName">Customer Name</label>
-                            <input type="text" id="customerName" name="customer_name" class="form-control" maxlength="120" placeholder="Name (optional for anonymous walk-in)">
+                            <label class="form-label" for="customerName">Customer Name <span class="required">*</span></label>
+                            <input type="text" id="customerName" name="customer_name" class="form-control" maxlength="120" placeholder="Enter customer name" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label" for="customerPhone">Customer Phone</label>
-                            <input type="text" id="customerPhone" name="customer_phone" class="form-control" maxlength="30" placeholder="03xx-xxxxxxx">
+                            <label class="form-label" for="customerPhone">Customer Phone <span class="required">*</span></label>
+                            <input type="tel" id="customerPhone" name="customer_phone" class="form-control"
+                                   maxlength="11" pattern="[0-9]{1,11}" inputmode="numeric"
+                                   placeholder="03XXXXXXXXX" title="Enter up to 11 digits without spaces or dashes." required>
                         </div>
                     </div>
 

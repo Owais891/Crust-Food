@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="login-wrapper">
         <div class="login-left">
             <div class="brand">
-                <div class="brand-icon"><i class="fa-solid fa-pizza-slice" aria-hidden="true"></i></div>
+                <img class="brand-logo" src="<?php echo ASSETS_URL; ?>/images/logo/crust-house-logo.png" alt="Crust House">
                 <div class="brand-text">CRUST<span style="color:var(--crust-highlight)">FOOD</span></div>
             </div>
             <h2>Welcome back to the<br>CRUST FOOD Admin Panel</h2>

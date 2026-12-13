@@ -197,28 +197,31 @@ require __DIR__ . '/../../includes/header.php';
                         </div>
                         <div class="row g-2">
                             <div class="col-12">
-                                <label class="form-label" for="dashboardCustomerName">Customer Name</label>
+                                <label class="form-label" for="dashboardCustomerName">Customer Name <span class="required">*</span></label>
                                 <input class="form-control" name="customer_name" id="dashboardCustomerName"
-                                       maxlength="120" placeholder="Optional">
+                                       maxlength="120" placeholder="Enter customer name" required>
                             </div>
                             <div class="col-12">
-                                <label class="form-label" for="dashboardCustomerPhone">Customer Phone</label>
-                                <input class="form-control" name="customer_phone" id="dashboardCustomerPhone"
-                                       maxlength="30" placeholder="Optional">
+                                <label class="form-label" for="dashboardCustomerPhone">Customer Phone <span class="required">*</span></label>
+                                <input class="form-control" type="tel" name="customer_phone" id="dashboardCustomerPhone"
+                                       maxlength="11" pattern="[0-9]{1,11}" inputmode="numeric"
+                                       placeholder="03XXXXXXXXX" title="Enter up to 11 digits without spaces or dashes." required>
                             </div>
                         </div>
                         <div class="mt-3 mb-3">
-                            <label class="form-label" for="dashboardExistingCustomer">Existing Customer</label>
+                            <label class="form-label" for="dashboardExistingCustomer">Existing Customer (optional)</label>
                             <select class="form-select" name="customer_id" id="dashboardExistingCustomer">
-                                <option value="">New customer / walk-in</option>
+                                <option value="">New Customer / Walk-in / Other</option>
                                 <?php foreach ($activeCustomers as $customer): ?>
+                                    <?php $customerPhoneDigits = preg_replace('/\D+/', '', (string)$customer['phone']); ?>
                                     <option value="<?php echo (int)$customer['id']; ?>"
                                             data-name="<?php echo e($customer['name']); ?>"
-                                            data-phone="<?php echo e($customer['phone']); ?>">
-                                        <?php echo e($customer['name']); ?> · <?php echo e($customer['phone']); ?>
+                                            data-phone="<?php echo e($customerPhoneDigits); ?>">
+                                        <?php echo e($customer['name']); ?> · <?php echo e($customerPhoneDigits); ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
+                            <small class="text-muted">Choose a saved customer, or keep this option selected and enter their details above.</small>
                         </div>
                         <div class="mt-3 mb-3">
                             <label class="form-label" for="dashboardPaymentMethod">Payment Method</label>
@@ -344,9 +347,10 @@ require __DIR__ . '/../../includes/header.php';
 
         const hasCustomerName = dashboardCustomerName.value.trim() !== '';
         const hasCustomerPhone = dashboardCustomerPhone.value.trim() !== '';
-        if (hasCustomerName !== hasCustomerPhone) {
+        if (!hasCustomerName || !hasCustomerPhone) {
             event.preventDefault();
-            alert('Enter both the customer name and phone, or leave both blank.');
+            alert('Customer name and phone are required.');
+            (!hasCustomerName ? dashboardCustomerName : dashboardCustomerPhone).focus();
             return;
         }
 

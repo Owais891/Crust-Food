@@ -51,6 +51,7 @@ $restaurantPh   = setting('restaurant_phone', '');
             display:inline-block; background:#b42318; color:#fff; border:none;
             padding:10px 16px; border-radius:8px; font-weight:700; text-decoration:none;
         }
+        .receipt-logo { display:block; width:76px; height:74px; object-fit:contain; margin:0 auto 8px; }
         @media print { .receipt-actions { display:none; } }
     </style>
 </head>
@@ -66,6 +67,7 @@ $restaurantPh   = setting('restaurant_phone', '');
         <a href="<?php echo BASE_URL; ?>/admin/payments/view.php?id=<?php echo (int)$payment['id']; ?>" style="margin-left:10px;">Back</a>
     </div>
     <div class="receipt">
+        <img class="receipt-logo" src="<?php echo ASSETS_URL; ?>/images/logo/crust-house-logo.png" alt="Crust House logo">
         <h3><?php echo e($restaurantName); ?></h3>
         <p style="text-align:center; margin:4px 0;">
             <?php echo e($restaurantAddr); ?><br>

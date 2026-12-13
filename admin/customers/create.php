@@ -19,7 +19,6 @@ $form = [
     'address' => '',
     'status'  => 'active',
 ];
-$generatedPassword = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
@@ -29,8 +28,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form['phone']   = trim($_POST['phone'] ?? '');
     $form['address'] = trim($_POST['address'] ?? '');
     $form['status']  = in_array($_POST['status'] ?? '', ['active', 'inactive'], true) ? $_POST['status'] : 'active';
-
-    $rawPassword = (string)($_POST['password'] ?? '');
 
     // ---- Validation ----
     if ($form['name'] === '') {
@@ -55,35 +52,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($form['phone'] === '') {
         $errors[] = 'Phone is required.';
-    } elseif (mb_strlen($form['phone']) > 30) {
-        $errors[] = 'Phone must not exceed 30 characters.';
-    }
-
-    // Password: auto-generate if empty
-    if ($rawPassword === '') {
-        $rawPassword = substr(str_shuffle('abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'), 0, 10);
-        $generatedPassword = $rawPassword;
-    } elseif (strlen($rawPassword) < 6) {
-        $errors[] = 'Password must be at least 6 characters.';
+    } elseif (!preg_match('/^[0-9]{1,11}$/D', $form['phone'])) {
+        $errors[] = 'Phone must contain only digits and be no more than 11 digits.';
     }
 
     if (!$errors) {
         try {
-            $hash = password_hash($rawPassword, PASSWORD_DEFAULT);
             $stmt = $pdo->prepare('INSERT INTO customers
-                                   (name, email, phone, password, address, status, created_at, updated_at)
-                                   VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())');
+                                   (name, email, phone, address, status, created_at, updated_at)
+                                   VALUES (?, ?, ?, ?, ?, NOW(), NOW())');
             $stmt->execute([
                 $form['name'],
                 $form['email'],
                 $form['phone'],
-                $hash,
                 $form['address'] ?: null,
                 $form['status'],
             ]);
             $newId = (int)$pdo->lastInsertId();
             log_activity('Create Customer', 'customers', 'Created customer: ' . $form['name'] . ' (ID #' . $newId . ')');
-            set_flash('success', 'Customer "' . $form['name'] . '" added successfully.' . ($generatedPassword ? ' Generated password: ' . $generatedPassword : ''));
+            set_flash('success', 'Customer "' . $form['name'] . '" added successfully.');
             redirect(BASE_URL . '/admin/customers/');
         } catch (Throwable $e) {
             $errors[] = 'Could not save customer. ' . $e->getMessage();
@@ -129,8 +116,10 @@ require __DIR__ . '/../../includes/header.php';
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Phone <span class="required">*</span></label>
-                            <input type="text" name="phone" class="form-control" data-rules="required|max:30"
-                                   value="<?php echo e($form['phone']); ?>" placeholder="+92 300 1234567">
+                            <input type="tel" name="phone" class="form-control" data-rules="required|max:11"
+                                   maxlength="11" pattern="[0-9]{1,11}" inputmode="numeric"
+                                   value="<?php echo e($form['phone']); ?>" placeholder="03XXXXXXXXX"
+                                   title="Enter up to 11 digits without spaces or dashes.">
                         </div>
                     </div>
 
@@ -138,14 +127,6 @@ require __DIR__ . '/../../includes/header.php';
                         <label class="form-label">Email <span class="required">*</span></label>
                         <input type="email" name="email" class="form-control" data-rules="required|email|max:150"
                                value="<?php echo e($form['email']); ?>" placeholder="customer@example.com">
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Password</label>
-                        <input type="text" name="password" class="form-control"
-                               value="<?php echo e($_POST['password'] ?? ''); ?>"
-                               placeholder="Leave blank to auto-generate">
-                        <small class="fs-7 text-muted">If left blank, a random 10-character password will be generated and shown after save.</small>
                     </div>
 
                     <div class="mb-3">
@@ -175,9 +156,8 @@ require __DIR__ . '/../../includes/header.php';
         <div class="crust-card">
             <div class="card-header"><h5><i class="fa-solid fa-circle-info me-2 text-warning"></i>Tips</h5></div>
             <div class="card-body fs-7">
-                <p><i class="fa-solid fa-check text-success me-2"></i>Customers use the same account to place online orders.</p>
-                <p><i class="fa-solid fa-check text-success me-2"></i>If you skip the password, a random one is generated for you to share with the customer.</p>
-                <p class="mb-0"><i class="fa-solid fa-check text-success me-2"></i>Mark inactive to temporarily disable login.</p>
+                <p><i class="fa-solid fa-check text-success me-2"></i>Saved customers can be selected when creating an order.</p>
+                <p class="mb-0"><i class="fa-solid fa-check text-success me-2"></i>Mark inactive to prevent selecting the customer for new orders.</p>
             </div>
         </div>
     </div>

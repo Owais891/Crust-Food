@@ -23,14 +23,16 @@ if ($id <= 0) {
     redirect(BASE_URL . '/admin/customers/');
 }
 
-$customer = find('customers', $id);
+$pdo = db();
+$customerStmt = $pdo->prepare('SELECT id, name FROM customers WHERE id = ?');
+$customerStmt->execute([$id]);
+$customer = $customerStmt->fetch();
 if (!$customer) {
     set_flash('error', 'Customer not found.');
     redirect(BASE_URL . '/admin/customers/');
 }
 
 try {
-    $pdo = db();
     $stmt = $pdo->prepare('DELETE FROM customers WHERE id = ?');
     $stmt->execute([$id]);
 

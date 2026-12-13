@@ -6,11 +6,11 @@
 
 USE `crust_food_db`;
 
--- Sample customers (password: customer123)
-INSERT IGNORE INTO `customers` (`name`,`email`,`phone`,`password`,`address`,`status`) VALUES
-('Ahmed Raza','ahmed@example.com','0300-1112233','$2y$10$ZLwrsebqmtCz6T.XNp0oAOJPTFDaxDiyCUx9fN5BHdwjcY/JdS9T2','House 12, Block A, Karachi','active'),
-('Sana Khan','sana@example.com','0300-2223344','$2y$10$ZLwrsebqmtCz6T.XNp0oAOJPTFDaxDiyCUx9fN5BHdwjcY/JdS9T2','Flat 5, Gulshan, Karachi','active'),
-('Bilal Hussain','bilal@example.com','0300-3334455','$2y$10$ZLwrsebqmtCz6T.XNp0oAOJPTFDaxDiyCUx9fN5BHdwjcY/JdS9T2','House 8, DHA, Karachi','active');
+-- Sample customers
+INSERT IGNORE INTO `customers` (`name`,`email`,`phone`,`address`,`status`) VALUES
+('Ahmed Raza','ahmed@example.com','0300-1112233','House 12, Block A, Karachi','active'),
+('Sana Khan','sana@example.com','0300-2223344','Flat 5, Gulshan, Karachi','active'),
+('Bilal Hussain','bilal@example.com','0300-3334455','House 8, DHA, Karachi','active');
 
 -- Sample recipes (link food items to ingredients for auto-deduction)
 -- Recipe for Classic Beef Burger (food_id = 1)

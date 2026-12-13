@@ -47,7 +47,7 @@ $totalPage = max(1, (int)ceil($totalRows / $perPage));
 /* ----------------------------------------------------------------
  |  Fetch rows with order aggregates
  +----------------------------------------------------------------*/
-$sql = "SELECT c.*,
+$sql = "SELECT c.id, c.name, c.email, c.phone, c.status, c.created_at,
             (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS orders_count,
             (SELECT COALESCE(SUM(o.total),0)
              FROM orders o

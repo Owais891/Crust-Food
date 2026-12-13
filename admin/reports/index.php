@@ -27,15 +27,32 @@ $REPORT_TYPES = [
     'pl'         => ['label' => 'Profit & Loss', 'icon' => 'fa-coins'],
     'delivery'   => ['label' => 'Delivery',      'icon' => 'fa-motorcycle'],
 ];
+$REPORT_PERIODS = [
+    'today' => 'Today',
+    'week'  => 'This Week',
+    'month' => 'This Month',
+    'year'  => 'This Year',
+];
 
 $type = $_GET['type'] ?? 'sales';
 if (!isset($REPORT_TYPES[$type])) {
     $type = 'sales';
 }
 
-$fromRaw = $_GET['from'] ?? date('Y-m-01');
-$toRaw   = $_GET['to']   ?? date('Y-m-d');
-[$from, $to] = report_date_range($fromRaw, $toRaw);
+$periodInput = $_GET['period'] ?? null;
+if (is_string($periodInput) && isset($REPORT_PERIODS[$periodInput])) {
+    $period = $periodInput;
+} elseif ($periodInput === 'custom' || isset($_GET['from']) || isset($_GET['to'])) {
+    $period = 'custom';
+} else {
+    $period = 'month';
+}
+
+if ($period === 'custom') {
+    [$from, $to] = report_date_range($_GET['from'] ?? '', $_GET['to'] ?? '');
+} else {
+    [$from, $to] = report_period_range($period);
+}
 
 // Extra filters used by some reports
 $orderType  = $_GET['order_type'] ?? '';
@@ -46,7 +63,10 @@ $orderStat  = $_GET['status']     ?? '';
  +----------------------------------------------------------------*/
 $data = null;
 switch ($type) {
-    case 'sales':      $data = report_sales($pdo, $from, $to); break;
+    case 'sales':
+        $data = report_sales($pdo, $from, $to);
+        $data['profit_loss'] = report_profit_loss($pdo, $from, $to);
+        break;
     case 'orders':     $data = report_orders($pdo, $from, $to, $orderType, $orderStat); break;
     case 'food':       $data = report_food_sales($pdo, $from, $to); break;
     case 'payments':   $data = report_payments($pdo, $from, $to); break;
@@ -93,7 +113,7 @@ require __DIR__ . '/../../includes/header.php';
     <div class="card-body py-2">
         <div class="crust-tabs mb-0" style="border-bottom:none;">
             <?php foreach ($REPORT_TYPES as $key => $cfg): ?>
-                <a href="?type=<?php echo e($key); ?>&amp;from=<?php echo e($from); ?>&amp;to=<?php echo e($to); ?>"
+                <a href="?type=<?php echo e($key); ?>&amp;from=<?php echo e($from); ?>&amp;to=<?php echo e($to); ?>&amp;period=<?php echo e($period); ?>"
                    class="<?php echo $type === $key ? 'active' : ''; ?>">
                     <i class="fa-solid <?php echo e($cfg['icon']); ?> me-1"></i> <?php echo e($cfg['label']); ?>
                 </a>
@@ -102,9 +122,26 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 </div>
 
+<?php if (in_array($type, ['sales', 'pl'], true)): ?>
+<div class="crust-card no-print mb-3">
+    <div class="card-body d-flex flex-wrap align-items-center gap-2 py-2">
+        <span class="fw-600 me-1">Quick period:</span>
+        <?php foreach ($REPORT_PERIODS as $periodKey => $periodLabel): ?>
+            <a href="?type=<?php echo e($type); ?>&amp;period=<?php echo e($periodKey); ?>"
+               class="<?php echo $period === $periodKey ? 'btn-crust' : 'btn-outline-crust'; ?> btn-sm text-decoration-none">
+                <?php echo e($periodLabel); ?>
+            </a>
+        <?php endforeach; ?>
+    </div>
+</div>
+<?php endif; ?>
+
 <!-- Filter bar -->
 <form method="get" class="filter-bar no-print">
     <input type="hidden" name="type" value="<?php echo e($type); ?>">
+    <?php if (in_array($type, ['sales', 'pl'], true)): ?>
+        <input type="hidden" name="period" value="custom">
+    <?php endif; ?>
 
     <?php if ($type === 'orders'): ?>
         <div class="form-group">
@@ -158,23 +195,35 @@ if ($type === 'sales'):
     $r = $data;
 ?>
 <div class="row g-3 mb-4">
-    <div class="col-md-3"><div class="stat-card">
+    <div class="col-6 col-xl"><div class="stat-card">
         <div class="stat-icon bg-yellow-soft"><i class="fa-solid fa-sack-dollar"></i></div>
         <div class="stat-info"><p class="stat-value"><?php echo money($r['totals']['total']); ?></p><p class="stat-label">Net Sales</p></div>
     </div></div>
-    <div class="col-md-3"><div class="stat-card">
+    <div class="col-6 col-xl"><div class="stat-card">
+        <div class="stat-icon bg-green-soft"><i class="fa-solid fa-coins"></i></div>
+        <div class="stat-info"><p class="stat-value"><?php echo money($r['profit_loss']['net_profit']); ?></p><p class="stat-label">Est. Net Profit</p></div>
+    </div></div>
+    <div class="col-6 col-xl"><div class="stat-card">
         <div class="stat-icon bg-blue-soft"><i class="fa-solid fa-receipt"></i></div>
         <div class="stat-info"><p class="stat-value"><?php echo (int)$r['totals']['orders']; ?></p><p class="stat-label">Orders</p></div>
     </div></div>
-    <div class="col-md-3"><div class="stat-card">
+    <div class="col-6 col-xl"><div class="stat-card">
         <div class="stat-icon bg-red-soft"><i class="fa-solid fa-tag"></i></div>
         <div class="stat-info"><p class="stat-value"><?php echo money($r['totals']['discount']); ?></p><p class="stat-label">Discounts</p></div>
     </div></div>
-    <div class="col-md-3"><div class="stat-card">
+    <div class="col-6 col-xl"><div class="stat-card">
         <div class="stat-icon bg-green-soft"><i class="fa-solid fa-truck"></i></div>
         <div class="stat-info"><p class="stat-value"><?php echo money($r['totals']['delivery']); ?></p><p class="stat-label">Delivery Charges</p></div>
     </div></div>
 </div>
+
+<?php if ($r['profit_loss']['uncosted_foods'] > 0): ?>
+    <div class="alert alert-warning">
+        Profit is an estimate: <?php echo (int)$r['profit_loss']['uncosted_foods']; ?> sold food item(s)
+        representing <?php echo money($r['profit_loss']['uncosted_sales']); ?> in sales have no complete ingredient cost.
+        Add recipes and ingredient costs in Inventory to improve profit accuracy.
+    </div>
+<?php endif; ?>
 
 <div class="grid-2 mb-4">
     <div class="crust-card">
@@ -643,21 +692,25 @@ elseif ($type === 'pl'):
     $r = $data;
 ?>
 <div class="row g-3 mb-4">
-    <div class="col-md-3"><div class="stat-card">
+    <div class="col-6 col-xl"><div class="stat-card">
         <div class="stat-icon bg-yellow-soft"><i class="fa-solid fa-sack-dollar"></i></div>
         <div class="stat-info"><p class="stat-value"><?php echo money($r['gross']); ?></p><p class="stat-label">Gross Sales</p></div>
     </div></div>
-    <div class="col-md-3"><div class="stat-card">
+    <div class="col-6 col-xl"><div class="stat-card">
         <div class="stat-icon bg-red-soft"><i class="fa-solid fa-tag"></i></div>
         <div class="stat-info"><p class="stat-value"><?php echo money($r['discount']); ?></p><p class="stat-label">Discounts</p></div>
     </div></div>
-    <div class="col-md-3"><div class="stat-card">
+    <div class="col-6 col-xl"><div class="stat-card">
+        <div class="stat-icon bg-blue-soft"><i class="fa-solid fa-box-open"></i></div>
+        <div class="stat-info"><p class="stat-value"><?php echo money($r['cogs']); ?></p><p class="stat-label">Est. Food Cost</p></div>
+    </div></div>
+    <div class="col-6 col-xl"><div class="stat-card">
         <div class="stat-icon bg-purple-soft"><i class="fa-solid fa-wallet"></i></div>
         <div class="stat-info"><p class="stat-value"><?php echo money($r['expenses']); ?></p><p class="stat-label">Expenses</p></div>
     </div></div>
-    <div class="col-md-3"><div class="stat-card">
+    <div class="col-6 col-xl"><div class="stat-card">
         <div class="stat-icon bg-green-soft"><i class="fa-solid fa-coins"></i></div>
-        <div class="stat-info"><p class="stat-value" style="color:<?php echo $r['net_profit']>=0?'var(--crust-success)':'var(--crust-danger)'; ?>"><?php echo money($r['net_profit']); ?></p><p class="stat-label">Net Profit</p></div>
+        <div class="stat-info"><p class="stat-value" style="color:<?php echo $r['net_profit']>=0?'var(--crust-success)':'var(--crust-danger)'; ?>"><?php echo money($r['net_profit']); ?></p><p class="stat-label">Est. Net Profit</p></div>
     </div></div>
 </div>
 
@@ -685,19 +738,27 @@ elseif ($type === 'pl'):
                     <td class="text-end"><?php echo money($r['delivery']); ?></td>
                 </tr>
                 <tr style="background:#fafafa;font-weight:700;">
-                    <td>Total Revenue (Net of Refunds)</td>
+                    <td>Total Revenue (before refunds)</td>
                     <td class="text-end"><?php echo money($r['total_rev']); ?></td>
                 </tr>
                 <tr>
                     <td>Less: Refunds Issued</td>
                     <td class="text-end" style="color:var(--crust-danger)">(<?php echo money($r['refunds']); ?>)</td>
                 </tr>
+                <tr style="background:#fafafa;font-weight:700;">
+                    <td>Net Revenue (after refunds)</td>
+                    <td class="text-end"><?php echo money($r['net_revenue']); ?></td>
+                </tr>
+                <tr>
+                    <td>Less: Estimated Food Cost</td>
+                    <td class="text-end" style="color:var(--crust-danger)">(<?php echo money($r['cogs']); ?>)</td>
+                </tr>
                 <tr>
                     <td>Less: Operating Expenses</td>
                     <td class="text-end" style="color:var(--crust-danger)">(<?php echo money($r['expenses']); ?>)</td>
                 </tr>
                 <tr style="background:#111;color:#F5C400;font-weight:800;font-size:16px;">
-                    <td>NET PROFIT / (LOSS)</td>
+                    <td>ESTIMATED NET PROFIT / (LOSS)</td>
                     <td class="text-end"><?php echo money($r['net_profit']); ?></td>
                 </tr>
             </tbody>
@@ -705,7 +766,13 @@ elseif ($type === 'pl'):
 
         <p class="fs-7 text-muted mt-3 mb-0">
             <i class="fa-solid fa-circle-info me-1"></i>
-            Figures are computed from non-cancelled orders and all recorded expenses within the selected period.
+            Profit uses completed/delivered sales, recorded refunds and expenses, plus recipe costs based on current inventory unit costs.
+            <?php if ($r['uncosted_foods'] > 0): ?>
+                Costs are missing for <?php echo (int)$r['uncosted_foods']; ?> sold food item(s)
+                (<?php echo money($r['uncosted_sales']); ?> sales), so actual profit may be lower.
+            <?php else: ?>
+                All foods sold in this period have recipe costs configured; historical ingredient costs are not snapshot per order.
+            <?php endif; ?>
         </p>
     </div>
 </div>

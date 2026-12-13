@@ -17,7 +17,13 @@ if (!$id) {
     redirect(BASE_URL . '/admin/customers/');
 }
 
-$customer = find('customers', $id);
+$customerStmt = $pdo->prepare(
+    'SELECT id, name, email, phone, address, status, created_at, updated_at
+     FROM customers
+     WHERE id = ?'
+);
+$customerStmt->execute([$id]);
+$customer = $customerStmt->fetch();
 if (!$customer) {
     set_flash('error', 'Customer not found.');
     redirect(BASE_URL . '/admin/customers/');

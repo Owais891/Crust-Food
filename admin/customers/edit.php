@@ -12,7 +12,13 @@ require_once __DIR__ . '/../../includes/role_check.php';
 $pdo = db();
 $id  = (int)($_GET['id'] ?? 0);
 
-$customer = find('customers', $id);
+$customerStmt = $pdo->prepare(
+    'SELECT id, name, email, phone, address, status, created_at, updated_at
+     FROM customers
+     WHERE id = ?'
+);
+$customerStmt->execute([$id]);
+$customer = $customerStmt->fetch();
 if (!$customer) {
     set_flash('error', 'Customer not found.');
     redirect(BASE_URL . '/admin/customers/');
@@ -35,7 +41,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form['phone']   = trim($_POST['phone'] ?? '');
     $form['address'] = trim($_POST['address'] ?? '');
     $form['status']  = in_array($_POST['status'] ?? '', ['active', 'inactive'], true) ? $_POST['status'] : 'active';
-    $rawPassword     = (string)($_POST['password'] ?? '');
 
     // ---- Validation ----
     if ($form['name'] === '') {
@@ -58,32 +63,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($form['phone'] === '') {
         $errors[] = 'Phone is required.';
-    }
-
-    if ($rawPassword !== '' && strlen($rawPassword) < 6) {
-        $errors[] = 'New password must be at least 6 characters.';
+    } elseif (!preg_match('/^[0-9]{1,11}$/D', $form['phone'])) {
+        $errors[] = 'Phone must contain only digits and be no more than 11 digits.';
     }
 
     if (!$errors) {
         try {
-            if ($rawPassword !== '') {
-                $hash = password_hash($rawPassword, PASSWORD_DEFAULT);
-                $stmt = $pdo->prepare('UPDATE customers
-                                       SET name = ?, email = ?, phone = ?, address = ?, status = ?, password = ?, updated_at = NOW()
-                                       WHERE id = ?');
-                $stmt->execute([
-                    $form['name'], $form['email'], $form['phone'],
-                    $form['address'] ?: null, $form['status'], $hash, $id,
-                ]);
-            } else {
-                $stmt = $pdo->prepare('UPDATE customers
-                                       SET name = ?, email = ?, phone = ?, address = ?, status = ?, updated_at = NOW()
-                                       WHERE id = ?');
-                $stmt->execute([
-                    $form['name'], $form['email'], $form['phone'],
-                    $form['address'] ?: null, $form['status'], $id,
-                ]);
-            }
+            $stmt = $pdo->prepare('UPDATE customers
+                                   SET name = ?, email = ?, phone = ?, address = ?, status = ?, updated_at = NOW()
+                                   WHERE id = ?');
+            $stmt->execute([
+                $form['name'], $form['email'], $form['phone'],
+                $form['address'] ?: null, $form['status'], $id,
+            ]);
             log_activity('Update Customer', 'customers', 'Updated customer: ' . $form['name'] . ' (ID #' . $id . ')');
             set_flash('success', 'Customer updated successfully.');
             redirect(BASE_URL . '/admin/customers/');
@@ -131,8 +123,10 @@ require __DIR__ . '/../../includes/header.php';
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Phone <span class="required">*</span></label>
-                            <input type="text" name="phone" class="form-control" data-rules="required|max:30"
-                                   value="<?php echo e($form['phone']); ?>">
+                            <input type="tel" name="phone" class="form-control" data-rules="required|max:11"
+                                   maxlength="11" pattern="[0-9]{1,11}" inputmode="numeric"
+                                   value="<?php echo e($form['phone']); ?>" placeholder="03XXXXXXXXX"
+                                   title="Enter up to 11 digits without spaces or dashes.">
                         </div>
                     </div>
 
@@ -140,14 +134,6 @@ require __DIR__ . '/../../includes/header.php';
                         <label class="form-label">Email <span class="required">*</span></label>
                         <input type="email" name="email" class="form-control" data-rules="required|email|max:150"
                                value="<?php echo e($form['email']); ?>">
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">New Password</label>
-                        <input type="text" name="password" class="form-control"
-                               value="<?php echo e($_POST['password'] ?? ''); ?>"
-                               placeholder="Leave blank to keep current password">
-                        <small class="fs-7 text-muted">Only fill this in if you want to reset the customer's password.</small>
                     </div>
 
                     <div class="mb-3">

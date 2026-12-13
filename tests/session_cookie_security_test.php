@@ -9,6 +9,9 @@ require_once __DIR__ . '/../includes/functions.php';
 $params = session_get_cookie_params();
 $checks = [
     'session strict mode enabled' => ini_get('session.use_strict_mode') === '1',
+    'session data lifetime matches configured cookie lifetime' =>
+        (int)ini_get('session.gc_maxlifetime') === SESSION_LIFETIME,
+    'session cookie uses configured lifetime' => $params['lifetime'] === SESSION_LIFETIME,
     'secure cookie enabled on HTTPS' => $params['secure'] === true,
     'HttpOnly cookie enabled' => $params['httponly'] === true,
     'SameSite Lax cookie configured' => strtolower($params['samesite'] ?? '') === 'lax',

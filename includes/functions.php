@@ -14,6 +14,7 @@ if (session_status() === PHP_SESSION_NONE) {
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
+    ini_set('session.gc_maxlifetime', (string)SESSION_LIFETIME);
     session_start();
 }
 

@@ -662,6 +662,12 @@ button:disabled, input:disabled, select:disabled, textarea:disabled {
     color: #fff;
     font-size: 22px;
 }
+.auth-left .brand-logo, .login-left .brand-logo {
+    width: 64px;
+    height: 64px;
+    flex: 0 0 auto;
+    object-fit: contain;
+}
 .auth-left .brand-text, .login-left .brand-text { color: #fff; font-size: 23px; font-weight: 800; }
 .auth-left h2, .login-left h2 { color: #fff; font-size: clamp(24px, 2.1vw, 30px); margin-bottom: 14px; }
 .auth-left p, .login-left p { color: #d0ccca; font-size: var(--font-size-sm); }

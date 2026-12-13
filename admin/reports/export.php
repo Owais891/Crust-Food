@@ -48,6 +48,7 @@ switch ($type) {
 
     case 'sales':
         $r = report_sales($pdo, $from, $to);
+        $pl = report_profit_loss($pdo, $from, $to);
         fputcsv($out, ['Sales Report', '', "From: $from", "To: $to"]);
         fputcsv($out, []);
         fputcsv($out, ['Date', 'Orders', 'Gross', 'Discount', 'Delivery', 'Net Total']);
@@ -69,6 +70,12 @@ switch ($type) {
             $r['totals']['delivery'],
             $r['totals']['total'],
         ]);
+        fputcsv($out, []);
+        fputcsv($out, ['Estimated Food Cost', $pl['cogs']]);
+        fputcsv($out, ['Refunds', $pl['refunds']]);
+        fputcsv($out, ['Operating Expenses', $pl['expenses']]);
+        fputcsv($out, ['Uncosted Food Sales', $pl['uncosted_sales']]);
+        fputcsv($out, ['Estimated Net Profit / (Loss)', $pl['net_profit']]);
         break;
 
     case 'orders':
@@ -206,8 +213,12 @@ switch ($type) {
         fputcsv($out, ['Add: Delivery',      $r['delivery']]);
         fputcsv($out, ['Total Revenue',      $r['total_rev']]);
         fputcsv($out, ['Less: Refunds',     -$r['refunds']]);
+        fputcsv($out, ['Net Revenue After Refunds', $r['net_revenue']]);
+        fputcsv($out, ['Less: Estimated Food Cost', -$r['cogs']]);
         fputcsv($out, ['Less: Expenses',    -$r['expenses']]);
-        fputcsv($out, ['NET PROFIT / (LOSS)', $r['net_profit']]);
+        fputcsv($out, ['ESTIMATED NET PROFIT / (LOSS)', $r['net_profit']]);
+        fputcsv($out, ['Foods with cost tracked', $r['costed_foods'] . ' / ' . $r['sold_foods']]);
+        fputcsv($out, ['Uncosted food sales', $r['uncosted_sales']]);
         break;
 
     case 'delivery':

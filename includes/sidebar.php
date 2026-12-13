@@ -31,7 +31,7 @@ $menu = [
 <aside class="crust-sidebar" id="crustSidebar" aria-label="Admin navigation">
     <div class="sidebar-brand">
         <a href="<?php echo BASE_URL; ?>/admin/dashboard/">
-            <span class="brand-icon"><i class="fa-solid fa-pizza-slice"></i></span>
+            <img class="brand-logo" src="<?php echo ASSETS_URL; ?>/images/logo/crust-house-logo.png" alt="Crust House">
             <span class="brand-text">CRUST<span class="text-yellow">FOOD</span></span>
         </a>
         <button type="button" class="btn-toggle-sidebar d-lg-none" id="sidebarClose" aria-label="Close admin navigation">

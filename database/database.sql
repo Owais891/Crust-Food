@@ -150,7 +150,6 @@ CREATE TABLE `customers` (
   `name` VARCHAR(120) NOT NULL,
   `email` VARCHAR(150) DEFAULT NULL,
   `phone` VARCHAR(30) NOT NULL,
-  `password` VARCHAR(255) NOT NULL,
   `address` TEXT DEFAULT NULL,
   `status` ENUM('active','inactive') NOT NULL DEFAULT 'active',
   `reset_token` VARCHAR(255) DEFAULT NULL,

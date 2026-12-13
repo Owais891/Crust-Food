@@ -38,6 +38,38 @@ if (!function_exists('report_date_range')) {
     }
 }
 
+if (!function_exists('report_period_range')) {
+    /**
+     * Return a calendar period through today for quick report filters.
+     */
+    function report_period_range(string $period, ?string $today = null): array
+    {
+        $today = $today ?? date('Y-m-d');
+        $todayTs = strtotime($today);
+        if ($todayTs === false || !in_array($period, ['today', 'week', 'month', 'year'], true)) {
+            throw new InvalidArgumentException('Select a valid report period.');
+        }
+
+        $to = date('Y-m-d', $todayTs);
+        switch ($period) {
+            case 'today':
+                $from = $to;
+                break;
+            case 'week':
+                $from = date('Y-m-d', strtotime('monday this week', $todayTs));
+                break;
+            case 'month':
+                $from = date('Y-m-01', $todayTs);
+                break;
+            case 'year':
+                $from = date('Y-01-01', $todayTs);
+                break;
+        }
+
+        return [$from, $to];
+    }
+}
+
 if (!function_exists('report_sales')) {
     /**
      * Sales report: completed and delivered orders grouped by date.
@@ -347,12 +379,62 @@ if (!function_exists('report_profit_loss')) {
         $expStmt->execute([$from, $to]);
         $expenses = (float)$expStmt->fetchColumn();
 
+        // Estimate food cost only for sold foods with complete recipes and non-zero ingredient costs.
+        $costSql = "SELECT
+                        COALESCE(SUM(CASE
+                            WHEN rc.food_id IS NOT NULL
+                             AND rc.ingredient_count > 0
+                             AND rc.uncosted_ingredients = 0
+                            THEN oi.quantity * rc.unit_cost
+                            ELSE 0
+                        END), 0) AS cogs,
+                        COUNT(DISTINCT oi.food_id) AS sold_foods,
+                        COUNT(DISTINCT CASE
+                            WHEN rc.food_id IS NOT NULL
+                             AND rc.ingredient_count > 0
+                             AND rc.uncosted_ingredients = 0
+                            THEN oi.food_id
+                        END) AS costed_foods,
+                        COUNT(DISTINCT CASE
+                            WHEN rc.food_id IS NULL
+                              OR rc.ingredient_count = 0
+                              OR rc.uncosted_ingredients > 0
+                            THEN oi.food_id
+                        END) AS uncosted_foods,
+                        COALESCE(SUM(CASE
+                            WHEN rc.food_id IS NULL
+                              OR rc.ingredient_count = 0
+                              OR rc.uncosted_ingredients > 0
+                            THEN oi.subtotal
+                            ELSE 0
+                        END), 0) AS uncosted_sales
+                    FROM order_items oi
+                    JOIN orders o ON o.id = oi.order_id
+                    LEFT JOIN (
+                        SELECT r.food_id,
+                               SUM((ri.quantity / r.yield) * ii.unit_cost) AS unit_cost,
+                               COUNT(*) AS ingredient_count,
+                               SUM(CASE WHEN ii.unit_cost <= 0 THEN 1 ELSE 0 END) AS uncosted_ingredients
+                          FROM recipes r
+                          JOIN recipe_ingredients ri ON ri.recipe_id = r.id
+                          JOIN inventory_items ii ON ii.id = ri.item_id
+                         WHERE r.yield > 0
+                         GROUP BY r.food_id
+                    ) rc ON rc.food_id = oi.food_id
+                   WHERE o.status IN ('completed', 'delivered')
+                     AND DATE(o.created_at) BETWEEN ? AND ?";
+        $costStmt = $pdo->prepare($costSql);
+        $costStmt->execute([$from, $to]);
+        $foodCosts = $costStmt->fetch();
+
         $gross      = (float)$sales['gross'];
         $discount   = (float)$sales['discount'];
         $netSales   = $gross - $discount;
         $delivery   = (float)$sales['delivery'];
         $totalRev   = (float)$sales['total'];
-        $netProfit  = $totalRev - $refunds - $expenses;
+        $cogs       = (float)$foodCosts['cogs'];
+        $netRevenue = $totalRev - $refunds;
+        $netProfit  = $netRevenue - $cogs - $expenses;
 
         return [
             'orders'    => (int)$sales['orders'],
@@ -362,6 +444,12 @@ if (!function_exists('report_profit_loss')) {
             'delivery'  => $delivery,
             'total_rev' => $totalRev,
             'refunds'   => $refunds,
+            'net_revenue' => $netRevenue,
+            'cogs'      => $cogs,
+            'sold_foods' => (int)$foodCosts['sold_foods'],
+            'costed_foods' => (int)$foodCosts['costed_foods'],
+            'uncosted_foods' => (int)$foodCosts['uncosted_foods'],
+            'uncosted_sales' => (float)$foodCosts['uncosted_sales'],
             'expenses'  => $expenses,
             'net_profit'=> $netProfit,
         ];
