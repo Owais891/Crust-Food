@@ -14,12 +14,15 @@ $pdo = db();
 
 // Initial server-side render data (same query as the API).
 $orders = $pdo->query(
-    "SELECT id, order_number, customer_name, order_type, status, created_at, special_instructions
-     FROM orders
-     WHERE status IN ('confirmed','preparing','ready')
+    "SELECT o.id, o.order_number, o.customer_name, o.order_type, o.status,
+            o.created_at, o.special_instructions, o.table_id,
+            t.table_number
+     FROM orders o
+     LEFT JOIN tables t ON t.id = o.table_id
+     WHERE o.status IN ('confirmed','preparing','ready','served')
      ORDER BY
-        FIELD(status, 'ready', 'preparing', 'confirmed'),
-        created_at ASC"
+        FIELD(o.status, 'served','ready','preparing','confirmed'),
+        o.created_at ASC"
 )->fetchAll();
 
 $initialKdsOrders = [];
@@ -30,6 +33,7 @@ foreach ($orders as $order) {
         'customer_name' => $order['customer_name'],
         'order_type' => $order['order_type'],
         'status' => $order['status'],
+        'table_number' => $order['table_number'],
     ];
 }
 
@@ -48,6 +52,7 @@ if ($ids) {
 $confirmedCount = count_rows('orders', "status = 'confirmed'");
 $preparingCount = count_rows('orders', "status = 'preparing'");
 $readyCount     = count_rows('orders', "status = 'ready'");
+$servedCount    = count_rows('orders', "status = 'served'");
 
 $page_title = 'Kitchen Display';
 $active     = 'kitchen';
@@ -63,6 +68,7 @@ require __DIR__ . '/../../includes/header.php';
         <span class="badge-status badge-info">Confirmed: <?php echo $confirmedCount; ?></span>
         <span class="badge-status badge-warning">Preparing: <?php echo $preparingCount; ?></span>
         <span class="badge-status badge-primary">Ready: <?php echo $readyCount; ?></span>
+        <span class="badge-status badge-success">Served: <?php echo $servedCount; ?></span>
         <button class="btn-outline-crust" id="voiceAnnouncementBtn" type="button" aria-pressed="false">
             <i class="fa-solid fa-volume-xmark"></i> Voice: Off
         </button>
@@ -98,6 +104,9 @@ require __DIR__ . '/../../includes/header.php';
                         <div>
                             <div class="kds-no"><?php echo e($o['order_number']); ?></div>
                             <span class="badge-status badge-info"><?php echo e(ORDER_TYPE_LABELS[$o['order_type']] ?? $o['order_type']); ?></span>
+                            <?php if (!empty($o['table_number'])): ?>
+                                <span class="badge-status badge-secondary ms-1">Table <?php echo e($o['table_number']); ?></span>
+                            <?php endif; ?>
                         </div>
                         <div class="text-end">
                             <div class="kds-time">
@@ -169,14 +178,25 @@ require __DIR__ . '/../../includes/header.php';
                                 <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/update_status.php">
                                     <?php echo csrf_field(); ?>
                                     <input type="hidden" name="order_id" value="<?php echo (int)$o['id']; ?>">
-                                    <input type="hidden" name="status" value="completed">
+                                    <input type="hidden" name="status" value="served">
                                     <input type="hidden" name="return" value="kitchen">
                                     <button type="submit" class="btn btn-success"
-                                            onclick="return confirm('Complete this order? Inventory will be deducted.');">
-                                        <i class="fa-solid fa-circle-check"></i> Complete
+                                            onclick="return confirm('Mark this order as served?');">
+                                        <i class="fa-solid fa-bell-concierge"></i> Mark Served
                                     </button>
                                 </form>
                             <?php endif; ?>
+                        <?php elseif ($o['status'] === 'served'): ?>
+                            <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/update_status.php">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="order_id" value="<?php echo (int)$o['id']; ?>">
+                                <input type="hidden" name="status" value="completed">
+                                <input type="hidden" name="return" value="kitchen">
+                                <button type="submit" class="btn btn-success"
+                                        onclick="return confirm('Complete this order?');">
+                                    <i class="fa-solid fa-circle-check"></i> Complete
+                                </button>
+                            </form>
                         <?php endif; ?>
 
                         <a href="<?php echo BASE_URL; ?>/admin/orders/view.php?id=<?php echo (int)$o['id']; ?>"
@@ -319,13 +339,23 @@ require __DIR__ . '/../../includes/header.php';
                 btn = `<form method="post" action="${updateUrl}">
                     ${csrf}
                     <input type="hidden" name="order_id" value="${o.id}">
-                    <input type="hidden" name="status" value="completed">
+                    <input type="hidden" name="status" value="served">
                     <input type="hidden" name="return" value="kitchen">
-                    <button type="submit" class="btn btn-success" onclick="return confirm('Complete this order? Inventory will be deducted.');">
-                        <i class="fa-solid fa-circle-check"></i> Complete
+                    <button type="submit" class="btn btn-success" onclick="return confirm('Mark this order as served?');">
+                        <i class="fa-solid fa-bell-concierge"></i> Mark Served
                     </button>
                 </form>`;
             }
+        } else if (o.status === 'served') {
+            btn = `<form method="post" action="${updateUrl}">
+                ${csrf}
+                <input type="hidden" name="order_id" value="${o.id}">
+                <input type="hidden" name="status" value="completed">
+                <input type="hidden" name="return" value="kitchen">
+                <button type="submit" class="btn btn-success" onclick="return confirm('Complete this order?');">
+                    <i class="fa-solid fa-circle-check"></i> Complete
+                </button>
+            </form>`;
         }
         return `<a href="${ticketUrl}" class="btn btn-outline-dark" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-print"></i> Ticket</a>`
             + btn + `<a href="${viewUrl}" class="btn btn-outline-secondary"><i class="fa-solid fa-eye"></i></a>`;
@@ -365,6 +395,7 @@ require __DIR__ . '/../../includes/header.php';
                     <div>
                         <div class="kds-no">${esc(o.order_number)}</div>
                         <span class="badge-status badge-info">${esc(ORDER_TYPE_LABELS[o.order_type] || o.order_type)}</span>
+                        ${o.table_number ? `<span class="badge-status badge-secondary ms-1">Table ${esc(o.table_number)}</span>` : ''}
                     </div>
                     <div class="text-end">
                         <div class="kds-time"><i class="fa-solid fa-clock"></i> ${fmtElapsed(o.elapsed_seconds)}</div>

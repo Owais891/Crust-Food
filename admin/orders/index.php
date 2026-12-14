@@ -242,12 +242,13 @@ require __DIR__ . '/../../includes/header.php';
                                        class="action-btn" aria-label="Print order <?php echo e($o['order_number']); ?>" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-print" aria-hidden="true"></i></a>
                                     <?php if ($o['status'] === 'pending'): ?>
                                         <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/delete.php"
-                                              onsubmit="return confirm('Delete order <?php echo e($o['order_number']); ?>? This cannot be undone.');"
+                                              onsubmit="const reason=prompt('Cancellation reason:'); if(!reason || !reason.trim()) return false; this.querySelector('[name=cancel_reason]').value=reason;"
                                               style="display:inline;">
                                             <input type="hidden" name="csrf_token" value="<?php echo csrf_token(); ?>">
                                             <input type="hidden" name="id" value="<?php echo (int)$o['id']; ?>">
-                                            <button type="submit" class="action-btn danger" aria-label="Delete order <?php echo e($o['order_number']); ?>" title="Delete order">
-                                                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                            <input type="hidden" name="cancel_reason" value="">
+                                            <button type="submit" class="action-btn danger" aria-label="Cancel order <?php echo e($o['order_number']); ?>" title="Cancel order">
+                                               <i class="fa-solid fa-ban" aria-hidden="true"></i>
                                             </button>
                                         </form>
                                     <?php endif; ?>

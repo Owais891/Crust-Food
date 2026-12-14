@@ -74,6 +74,72 @@
     background: #fff;
 }
 
+/* Full-screen restaurant POS menu */
+.pos-fullscreen .crust-sidebar {
+    display: none;
+}
+.pos-fullscreen .admin-content {
+    margin-left: 0;
+}
+.pos-fullscreen .admin-main {
+    padding: 20px;
+}
+.pos-fullscreen .admin-footer {
+    display: none;
+}
+.pos-fullscreen #dashboardOrderLayout {
+    min-height: calc(100vh - 90px);
+}
+.pos-fullscreen .pos-cart-panel {
+    position: sticky;
+    top: 78px;
+    max-height: calc(100vh - 98px);
+    overflow-y: auto;
+}
+.pos-live-receipt {
+    background: #fffdf4;
+    border: 1px dashed #d5c98d;
+    border-radius: 8px;
+    padding: 12px;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+}
+.pos-live-receipt-empty {
+    color: #777;
+    text-align: center;
+}
+.pos-live-receipt-brand {
+    text-align: center;
+    font-weight: 800;
+    margin-bottom: 8px;
+}
+.pos-live-receipt-row,
+.pos-live-receipt-total {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 5px;
+}
+.pos-live-receipt-row small {
+    display: block;
+    color: #777;
+}
+.pos-live-receipt-payable {
+    border-top: 1px dashed #999;
+    padding-top: 7px;
+    font-size: 14px;
+}
+
+@media (max-width: 991.98px) {
+    .pos-fullscreen .admin-main {
+        padding: 14px;
+    }
+    .pos-fullscreen .pos-cart-panel {
+        position: static;
+        max-height: none;
+    }
+}
+
 /* Tables grid view */
 .tables-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
 .table-tile {

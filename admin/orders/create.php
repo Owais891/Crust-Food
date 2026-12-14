@@ -19,6 +19,14 @@ sync_expired_dine_in_tables($pdo);
  +----------------------------------------------------------------*/
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
+    $submissionKey = trim($_POST['submission_key'] ?? '');
+    $expectedSubmissionKey = $_SESSION['order_submission_key'] ?? '';
+    if ($submissionKey === ''
+        || $expectedSubmissionKey === ''
+        || !hash_equals($expectedSubmissionKey, $submissionKey)) {
+        set_flash('error', 'This order was already submitted or the form has expired. Reload before trying again.');
+        redirect(BASE_URL . '/admin/orders/create.php');
+    }
 
     $order_type   = $_POST['order_type'] ?? 'dine_in';
     $table_id     = $_POST['table_id'] ?? null;
@@ -300,6 +308,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     log_activity('create', 'orders', "Created order $orderNumber (total {$total})");
+    unset($_SESSION['order_submission_key']);
     set_flash('success', "Order {$orderNumber} paid and sent to the kitchen.");
     redirect(BASE_URL . '/admin/orders/print.php?id=' . $newOrderId);
 }
@@ -307,6 +316,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 /* ----------------------------------------------------------------
  |  Page data: categories + food items + tables
  +----------------------------------------------------------------*/
+$_SESSION['order_submission_key'] = bin2hex(random_bytes(32));
 $categories = $pdo->query("SELECT * FROM categories WHERE status = 'active' ORDER BY sort_order, name")->fetchAll();
 $foods      = $pdo->query("SELECT id, category_id, name, description, price, image, is_available FROM food_items WHERE is_active = 1 ORDER BY name")->fetchAll();
 $tables     = $pdo->query("SELECT * FROM tables WHERE status = 'available' ORDER BY table_number")->fetchAll();
@@ -346,6 +356,7 @@ require __DIR__ . '/../../includes/header.php';
 
 <form method="post" id="orderForm" action="<?php echo BASE_URL; ?>/admin/orders/create.php">
     <?php echo csrf_field(); ?>
+    <input type="hidden" name="submission_key" value="<?php echo e($_SESSION['order_submission_key']); ?>">
     <div class="row g-3">
         <!-- Left: food selector -->
         <div class="col-lg-7">

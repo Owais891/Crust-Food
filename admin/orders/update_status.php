@@ -30,7 +30,8 @@ if (!$canManage && !$canKitchen) {
 $kitchenTransitions = [
     'confirmed' => 'preparing',
     'preparing' => 'ready',
-    'ready'     => 'completed',
+    'ready'     => 'served',
+    'served'    => 'completed',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -57,6 +58,7 @@ if (!$order) {
 
 if (($status === 'delivered' && $order['order_type'] !== 'delivery')
     || ($status === 'completed' && $order['order_type'] === 'delivery')
+    || ($status === 'served' && $order['order_type'] !== 'dine_in')
     || (in_array($status, ['out_for_delivery', 'delivered'], true) && $order['order_type'] !== 'delivery')) {
     set_flash('error', 'The selected status is not valid for this order type.');
     redirect(BASE_URL . '/admin/orders/view.php?id=' . $orderId);
@@ -154,6 +156,21 @@ try {
     )->execute([$orderId, $status, $noteVal, $_SESSION['user_id'] ?? null]);
 
     if ($status === 'cancelled' && $order['table_id']) {
+        $pdo->prepare(
+            "UPDATE tables
+             SET status = 'available', updated_at = NOW()
+             WHERE id = ? AND status = 'occupied'
+               AND NOT EXISTS (
+                   SELECT 1
+                   FROM orders active_order
+                   WHERE active_order.table_id = ?
+                     AND active_order.order_type = 'dine_in'
+                     AND active_order.status NOT IN ('completed', 'delivered', 'cancelled')
+               )"
+        )->execute([$order['table_id'], $order['table_id']]);
+    }
+
+    if (in_array($status, ['completed', 'delivered'], true) && $order['table_id']) {
         $pdo->prepare(
             "UPDATE tables
              SET status = 'available', updated_at = NOW()

@@ -55,7 +55,7 @@ $nextStatusMap = [
     'pending'          => ['confirmed', 'cancelled'],
     'confirmed'        => ['preparing', 'cancelled'],
     'preparing'        => ['ready'],
-    'ready'            => $order['order_type'] === 'delivery' ? ['cancelled'] : ['completed', 'cancelled'],
+    'ready'            => $order['order_type'] === 'delivery' ? ['cancelled'] : ['served', 'cancelled'],
     'served'           => ['completed', 'cancelled'],
     'out_for_delivery' => ['delivered', 'cancelled'],
     'completed'        => [],

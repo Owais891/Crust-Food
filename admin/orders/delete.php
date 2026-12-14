@@ -1,6 +1,7 @@
 <?php
 /**
- * CRUST FOOD - Delete order (POST only, pending only).
+ * CRUST FOOD - Cancel order (POST only, pending only).
+ * Pending orders are cancelled instead of deleted to preserve history.
  */
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
@@ -16,6 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 csrf_verify();
 
 $orderId = (int)($_POST['id'] ?? 0);
+$cancelReason = trim($_POST['cancel_reason'] ?? 'Cancelled from the pending order list');
 if (!$orderId) {
     set_flash('error', 'Invalid order.');
     redirect(BASE_URL . '/admin/orders/');
@@ -28,15 +30,26 @@ if (!$order) {
 }
 
 if ($order['status'] !== 'pending') {
-    set_flash('error', 'Only pending orders can be deleted.');
+    set_flash('error', 'Only pending orders can be cancelled here.');
     redirect(BASE_URL . '/admin/orders/view.php?id=' . $orderId);
 }
 
 $pdo = db();
 try {
     $pdo->beginTransaction();
-    // order_items and order_status_history cascade on FK
-    $pdo->prepare("DELETE FROM orders WHERE id = ?")->execute([$orderId]);
+    $pdo->prepare(
+        "UPDATE orders
+         SET status = 'cancelled', cancel_reason = ?, updated_at = NOW()
+         WHERE id = ?"
+    )->execute([$cancelReason, $orderId]);
+    $pdo->prepare(
+        "INSERT INTO order_status_history (order_id, status, note, changed_by, created_at)
+         VALUES (?, 'cancelled', ?, ?, NOW())"
+    )->execute([
+        $orderId,
+        'Reason: ' . $cancelReason,
+        $_SESSION['user_id'] ?? null,
+    ]);
     if ($order['table_id']) {
         $pdo->prepare(
             "UPDATE tables
@@ -56,10 +69,10 @@ try {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    set_flash('error', 'Failed to delete order: ' . $e->getMessage());
+    set_flash('error', 'Failed to cancel order: ' . $e->getMessage());
     redirect(BASE_URL . '/admin/orders/view.php?id=' . $orderId);
 }
 
-log_activity('delete', 'orders', "Deleted order {$order['order_number']}");
-set_flash('success', "Order {$order['order_number']} deleted.");
+log_activity('cancel', 'orders', "Cancelled pending order {$order['order_number']}");
+set_flash('success', "Order {$order['order_number']} cancelled and retained in history.");
 redirect(BASE_URL . '/admin/orders/');

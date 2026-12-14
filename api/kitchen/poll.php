@@ -1,7 +1,7 @@
 <?php
 /**
  * CRUST FOOD - Kitchen polling API.
- * Returns JSON of active kitchen orders (confirmed / preparing / ready).
+ * Returns JSON of active kitchen orders (confirmed / preparing / ready / served).
  *
  * Response:
  *   { success: true, orders: [ { id, order_number, customer_name, order_type, status,
@@ -21,12 +21,15 @@ $pdo = db();
 sync_expired_dine_in_tables($pdo);
 
 $orders = $pdo->query(
-    "SELECT id, order_number, customer_name, order_type, status, created_at, special_instructions
-     FROM orders
-     WHERE status IN ('confirmed','preparing','ready')
+    "SELECT o.id, o.order_number, o.customer_name, o.order_type, o.status,
+            o.created_at, o.special_instructions, o.table_id,
+            t.table_number
+     FROM orders o
+     LEFT JOIN tables t ON t.id = o.table_id
+     WHERE o.status IN ('confirmed','preparing','ready','served')
      ORDER BY
-        FIELD(status, 'ready', 'preparing', 'confirmed'),
-        created_at ASC"
+        FIELD(o.status, 'served','ready','preparing','confirmed'),
+        o.created_at ASC"
 )->fetchAll();
 
 if (!$orders) {
@@ -80,6 +83,8 @@ foreach ($orders as $o) {
         'customer_name'  => $o['customer_name'],
         'order_type'     => $o['order_type'],
         'status'         => $o['status'],
+        'table_id'       => $o['table_id'] ? (int)$o['table_id'] : null,
+        'table_number'   => $o['table_number'],
         'created_at'     => $o['created_at'],
         'elapsed_seconds'=> max(0, $elapsed),
         'instructions'   => $o['special_instructions'],

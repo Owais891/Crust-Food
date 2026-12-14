@@ -19,6 +19,14 @@ if (can('orders.manage')) {
          ORDER BY f.is_featured DESC, f.name ASC"
     )->fetchAll();
 }
+if (can('orders.manage')) {
+    $quickCategories = $pdo->query(
+        "SELECT id, name
+         FROM categories
+         WHERE status = 'active'
+         ORDER BY sort_order, name"
+    )->fetchAll();
+}
 $sizeOptionsByFood = [];
 if ($quickMenuItems) {
     $foodIds = array_map(function ($item) { return (int)$item['id']; }, $quickMenuItems);
@@ -47,27 +55,36 @@ $activeCustomers = $pdo->query(
      ORDER BY name"
 )->fetchAll();
 $deliveryCharge = (float)setting('delivery_charge', 0);
+$_SESSION['order_submission_key'] = bin2hex(random_bytes(32));
 
 $page_title = 'Dashboard';
 $active = 'dashboard';
+$pos_fullscreen = true;
 require __DIR__ . '/../../includes/header.php';
 ?>
 <?php if (can('orders.manage')): ?>
     <div class="row g-3 align-items-start" id="dashboardOrderLayout">
-        <section class="col-12" id="dashboardMenuSection" aria-labelledby="quick-menu-heading">
+        <section class="col-lg-8" id="dashboardMenuSection" aria-labelledby="quick-menu-heading">
             <div class="crust-card">
                 <div class="card-header flex-wrap gap-2">
                     <h5 id="quick-menu-heading"><i class="fa-solid fa-utensils me-2 text-warning"></i>Customer Menu</h5>
-                    <button type="button" class="btn btn-sm btn-outline-crust" id="dashboardCartToggle"
-                            aria-controls="dashboardCartPanel" aria-expanded="false">
-                        <i class="fa-solid fa-cart-shopping me-1" aria-hidden="true"></i>Cart
-                        <span class="badge-status badge-secondary ms-1" id="dashboardCartButtonCount">0</span>
-                    </button>
+                    <span class="badge-status badge-secondary" id="dashboardCartButtonCount">0 items</span>
                 </div>
                 <div class="card-body">
                     <?php if (!$quickMenuItems): ?>
                         <div class="empty-state"><i class="fa-solid fa-burger"></i><h5>No menu items</h5></div>
                     <?php else: ?>
+                        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+                            <input type="search" id="dashboardMenuSearch" class="form-control" style="max-width:280px"
+                                   placeholder="Search food items..." aria-label="Search food items">
+                            <button type="button" class="btn btn-sm btn-crust dashboard-category-filter active" data-category="0">All</button>
+                            <?php foreach ($quickCategories as $category): ?>
+                                <button type="button" class="btn btn-sm btn-outline-crust dashboard-category-filter"
+                                        data-category="<?php echo (int)$category['id']; ?>">
+                                    <?php echo e($category['name']); ?>
+                                </button>
+                            <?php endforeach; ?>
+                        </div>
                         <div class="row g-3">
                             <?php foreach ($quickMenuItems as $item): ?>
                                 <?php $imageUrl = food_image_url($item); ?>
@@ -76,6 +93,7 @@ require __DIR__ . '/../../includes/header.php';
                                 <?php $displayPrice = $itemSizes ? (float)$itemSizes[0]['price'] : (float)$item['price']; ?>
                                 <div class="col-6 col-lg-4 col-xxl-3">
                                     <div class="dashboard-menu-item border rounded p-1 w-100 h-100 text-start bg-white d-flex flex-column"
+                                         data-category="<?php echo (int)$item['category_id']; ?>"
                                          data-id="<?php echo (int)$item['id']; ?>"
                                          data-name="<?php echo e($item['name']); ?>"
                                          data-price="<?php echo (float)$item['price']; ?>"
@@ -99,7 +117,12 @@ require __DIR__ . '/../../includes/header.php';
                                                 <?php echo (int)$item['is_active'] !== 1 ? 'Not listed' : 'Out of stock'; ?>
                                             </span>
                                         <?php else: ?>
-                                            <button type="button" class="btn btn-sm btn-crust w-100 mt-auto dashboard-menu-add"
+                                            <div class="quantity-control mb-2 align-self-center" aria-label="Quantity for <?php echo e($item['name']); ?>">
+                                                <button type="button" class="dashboard-item-minus" aria-label="Decrease quantity">−</button>
+                                                <input type="number" class="dashboard-item-qty" min="1" step="1" value="1" aria-label="Quantity">
+                                                <button type="button" class="dashboard-item-plus" aria-label="Increase quantity">+</button>
+                                            </div>
+                                            <button type="button" class="btn btn-sm btn-crust w-100 mt-auto dashboard-menu-add">
                                                 <i class="fa-solid fa-cart-plus me-1"></i>Add to Cart
                                             </button>
                                         <?php endif; ?>
@@ -112,15 +135,12 @@ require __DIR__ . '/../../includes/header.php';
             </div>
         </section>
 
-        <aside class="col-lg-4 d-none" id="dashboardCartPanel" aria-labelledby="dashboard-cart-heading">
-            <div class="crust-card" style="position:sticky;top:90px;max-height:calc(100vh - 110px);overflow-y:auto;">
+        <aside class="col-lg-4" id="dashboardCartPanel" aria-labelledby="dashboard-cart-heading">
+            <div class="crust-card pos-cart-panel">
                 <div class="card-header">
-                    <h5 id="dashboard-cart-heading"><i class="fa-solid fa-cart-shopping me-2 text-warning"></i>Cart</h5>
+                    <h5 id="dashboard-cart-heading"><i class="fa-solid fa-cart-shopping me-2 text-warning"></i>Cart &amp; Receipt</h5>
                     <div class="d-flex align-items-center gap-2">
                         <span class="badge-status badge-secondary" id="dashboardCartCount">0 items</span>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" id="dashboardCartClose" aria-label="Close cart">
-                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                        </button>
                     </div>
                 </div>
                 <div class="card-body">
@@ -148,8 +168,13 @@ require __DIR__ . '/../../includes/header.php';
                         <span class="text-warning" id="dashboardOrderTotal"><?php echo e(setting('currency_symbol', 'Rs ')); ?>0</span>
                     </div>
                     <hr>
+                    <div class="pos-live-receipt" id="dashboardLiveReceipt" aria-label="Live receipt preview">
+                        <div class="pos-live-receipt-empty">Receipt preview will appear here.</div>
+                    </div>
+                    <hr>
                     <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/create.php" id="dashboardOrderForm">
                         <?php echo csrf_field(); ?>
+                        <input type="hidden" name="submission_key" value="<?php echo e($_SESSION['order_submission_key']); ?>">
                         <div id="dashboardCartFields"></div>
                     <div class="row g-2 mb-3">
                         <div class="col-5">
@@ -264,8 +289,6 @@ require __DIR__ . '/../../includes/header.php';
     const dashboardDiscountAmount = document.getElementById('dashboardDiscountAmount');
     const dashboardDiscountError = document.getElementById('dashboardDiscountError');
     const dashboardCartButtonCount = document.getElementById('dashboardCartButtonCount');
-    const dashboardCartToggle = document.getElementById('dashboardCartToggle');
-    const dashboardCartClose = document.getElementById('dashboardCartClose');
     const dashboardCartPanel = document.getElementById('dashboardCartPanel');
     const dashboardMenuSection = document.getElementById('dashboardMenuSection');
     const dashboardCurrency = <?php echo json_encode(setting('currency_symbol', 'Rs ')); ?>;
@@ -287,15 +310,13 @@ require __DIR__ . '/../../includes/header.php';
     const dashboardOrderForm = document.getElementById('dashboardOrderForm');
     const dashboardCartFields = document.getElementById('dashboardCartFields');
     const dashboardPlaceOrder = document.getElementById('dashboardPlaceOrder');
-
-    dashboardCartToggle.addEventListener('click', () => {
-        setDashboardCartOpen(dashboardCartPanel.classList.contains('d-none'));
-    });
-    dashboardCartClose.addEventListener('click', () => setDashboardCartOpen(false));
+    const dashboardLiveReceipt = document.getElementById('dashboardLiveReceipt');
 
     document.querySelectorAll('.dashboard-menu-add').forEach(button => {
         button.addEventListener('click', () => {
             const menuItem = button.closest('.dashboard-menu-item');
+            const quantityInput = menuItem.querySelector('.dashboard-item-qty');
+            const selectedQuantity = Math.max(1, parseInt(quantityInput ? quantityInput.value : '1', 10) || 1);
             const id = Number(menuItem.dataset.id);
             const sizes = JSON.parse(menuItem.dataset.sizes).map(size => ({
                 id: Number(size.id),
@@ -306,7 +327,7 @@ require __DIR__ . '/../../includes/header.php';
             const sizeId = selectedSize ? selectedSize.id : 0;
             const item = dashboardCart.find(cartItem => cartItem.id === id && cartItem.sizeId === sizeId);
             if (item) {
-                item.quantity++;
+                item.quantity += selectedQuantity;
             } else {
                 dashboardCart.push({
                     id,
@@ -315,13 +336,50 @@ require __DIR__ . '/../../includes/header.php';
                     sizeId,
                     sizeName: selectedSize ? selectedSize.name : '',
                     sizes,
-                    quantity: 1
+                    quantity: selectedQuantity
                 });
             }
             renderDashboardCart();
-            setDashboardCartOpen(true);
         });
     });
+
+    document.querySelectorAll('.dashboard-menu-item').forEach(menuItem => {
+        const input = menuItem.querySelector('.dashboard-item-qty');
+        if (!input) return;
+        menuItem.querySelector('.dashboard-item-minus')?.addEventListener('click', () => {
+            input.value = Math.max(1, (parseInt(input.value, 10) || 1) - 1);
+        });
+        menuItem.querySelector('.dashboard-item-plus')?.addEventListener('click', () => {
+            input.value = (parseInt(input.value, 10) || 1) + 1;
+        });
+        input.addEventListener('change', () => {
+            input.value = Math.max(1, parseInt(input.value, 10) || 1);
+        });
+    });
+
+    const dashboardMenuSearch = document.getElementById('dashboardMenuSearch');
+    let dashboardSelectedCategory = '0';
+    function filterDashboardMenu() {
+        const search = (dashboardMenuSearch?.value || '').trim().toLowerCase();
+        document.querySelectorAll('.dashboard-menu-item').forEach(menuItem => {
+            const categoryMatches = dashboardSelectedCategory === '0'
+                || menuItem.dataset.category === dashboardSelectedCategory;
+            const nameMatches = !search
+                || menuItem.dataset.name.toLowerLowerCase().includes(search);
+            menuItem.closest('.col-6').style.display =
+                categoryMatches && nameMatches ? '' : 'none';
+        });
+    }
+    document.querySelectorAll('.dashboard-category-filter').forEach(button => {
+        button.addEventListener('click', () => {
+            dashboardSelectedCategory = button.dataset.category;
+            document.querySelectorAll('.dashboard-category-filter').forEach(item => {
+                item.classList.toggle('active', item === button);
+            });
+            filterDashboardMenu();
+        });
+    });
+    dashboardMenuSearch?.addEventListener('input', filterDashboardMenu);
 
     dashboardOrderType.addEventListener('change', updateDashboardOrderType);
     dashboardDiscountType.addEventListener('change', updateDashboardTotals);
@@ -369,10 +427,19 @@ require __DIR__ . '/../../includes/header.php';
 
         const index = Number(button.dataset.index);
         if (button.dataset.cartAction === 'remove') dashboardCart.splice(index, 1);
+        if (button.dataset.cartAction === 'increase') dashboardCart[index].quantity++;
         if (button.dataset.cartAction === 'decrease') {
             dashboardCart[index].quantity--;
             if (dashboardCart[index].quantity <= 0) dashboardCart.splice(index, 1);
         }
+        renderDashboardCart();
+    });
+
+    dashboardCartItems.addEventListener('change', event => {
+        const input = event.target.closest('[data-cart-quantity]');
+        if (!input) return;
+        const index = Number(input.dataset.index);
+        dashboardCart[index].quantity = Math.max(1, parseInt(input.value, 10) || 1);
         renderDashboardCart();
     });
 
@@ -427,7 +494,11 @@ require __DIR__ . '/../../includes/header.php';
                     ` : ''}
                     <small class="text-muted">${dashboardCurrency}${item.price.toFixed(0)} × ${item.quantity} = ${dashboardCurrency}${(item.price * item.quantity).toFixed(0)}</small>
                 </div>
-                <button type="button" class="btn btn-sm btn-outline-secondary" data-cart-action="decrease" data-index="${index}" aria-label="Remove one ${escapeDashboardText(item.name)}">−</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-cart-action="decrease" data-index="${index}" aria-label="Decrease ${escapeDashboardText(item.name)} quantity">−</button>
+                <input type="number" min="1" step="1" value="${item.quantity}" class="form-control form-control-sm text-center"
+                       style="width:55px" data-cart-quantity data-index="${index}"
+                       aria-label="Quantity for ${escapeDashboardText(item.name)}">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-cart-action="increase" data-index="${index}" aria-label="Increase ${escapeDashboardText(item.name)} quantity">+</button>
                 <button type="button" class="btn btn-sm btn-outline-danger" data-cart-action="remove" data-index="${index}" aria-label="Remove ${escapeDashboardText(item.name)} from cart">
                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
@@ -436,10 +507,9 @@ require __DIR__ . '/../../includes/header.php';
     }
 
     function setDashboardCartOpen(isOpen) {
-        dashboardCartPanel.classList.toggle('d-none', !isOpen);
-        dashboardMenuSection.classList.toggle('col-12', !isOpen);
-        dashboardMenuSection.classList.toggle('col-lg-8', isOpen);
-        dashboardCartToggle.setAttribute('aria-expanded', String(isOpen));
+        dashboardCartPanel.classList.toggle('d-none', false);
+        dashboardMenuSection.classList.toggle('col-12', false);
+        dashboardMenuSection.classList.add('col-lg-8');
     }
 
     function updateDashboardOrderType() {
@@ -457,6 +527,27 @@ require __DIR__ . '/../../includes/header.php';
         dashboardPaymentReferenceField.style.display = requiresReference ? '' : 'none';
         dashboardPaymentReference.required = requiresReference;
         if (!requiresReference) dashboardPaymentReference.value = '';
+    }
+
+    function renderDashboardLiveReceipt(subtotal, discountAmount, delivery, total) {
+        if (!dashboardCart.length) {
+            dashboardLiveReceipt.innerHTML = '<div class="pos-live-receipt-empty">Receipt preview will appear here.</div>';
+            return;
+        }
+        const rows = dashboardCart.map(item => `
+            <div class="pos-live-receipt-row">
+                <span>${escapeDashboardText(item.name)}${item.sizeName ? ' · ' + escapeDashboardText(item.sizeName) : ''}<small>x ${item.quantity}</small></span>
+                <strong>${dashboardCurrency}${(item.price * item.quantity).toFixed(0)}</strong>
+            </div>
+        `).join('');
+        dashboardLiveReceipt.innerHTML = `
+            <div class="pos-live-receipt-brand">CRUST FOOD</div>
+            ${rows}
+            <div class="pos-live-receipt-total"><span>Subtotal</span><strong>${dashboardCurrency}${subtotal.toFixed(0)}</strong></div>
+            ${discountAmount > 0 ? `<div class="pos-live-receipt-total"><span>Discount</span><strong>- ${dashboardCurrency}${discountAmount.toFixed(0)}</strong></div>` : ''}
+            ${delivery > 0 ? `<div class="pos-live-receipt-total"><span>Delivery</span><strong>${dashboardCurrency}${delivery.toFixed(0)}</strong></div>` : ''}
+            <div class="pos-live-receipt-total pos-live-receipt-payable"><span>Payable</span><strong>${dashboardCurrency}${total.toFixed(0)}</strong></div>
+        `;
     }
 
     function updateDashboardTotals() {
@@ -491,7 +582,9 @@ require __DIR__ . '/../../includes/header.php';
         dashboardCartSubtotal.textContent = dashboardCurrency + subtotal.toFixed(0);
         dashboardDeliveryRow.style.display = delivery > 0 ? 'flex' : 'none';
         dashboardDeliveryAmount.textContent = dashboardCurrency + delivery.toFixed(0);
-        dashboardOrderTotal.textContent = dashboardCurrency + (subtotal - discountAmount + delivery).toFixed(0);
+        const total = subtotal - discountAmount + delivery;
+        dashboardOrderTotal.textContent = dashboardCurrency + total.toFixed(0);
+        renderDashboardLiveReceipt(subtotal, discountAmount, delivery, total);
         dashboardPlaceOrder.disabled = dashboardCart.length === 0 || !discountIsValid;
     }
 

@@ -25,10 +25,12 @@ $active     = $active ?? '';
     <link href="<?php echo ASSETS_URL; ?>/css/admin.css" rel="stylesheet">
     <link href="<?php echo ASSETS_URL; ?>/css/responsive.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/responsive.css'); ?>" rel="stylesheet">
 </head>
-<body class="admin-body">
+<body class="admin-body<?php echo !empty($pos_fullscreen) ? ' pos-fullscreen' : ''; ?>">
 <a class="skip-link" href="#admin-main">Skip to main content</a>
 <div class="admin-wrapper">
-    <?php require __DIR__ . '/sidebar.php'; ?>
+    <?php if (empty($pos_fullscreen)): ?>
+        <?php require __DIR__ . '/sidebar.php'; ?>
+    <?php endif; ?>
     <div class="admin-content" id="adminContent">
         <?php require __DIR__ . '/navbar.php'; ?>
         <main class="admin-main" id="admin-main" tabindex="-1">
