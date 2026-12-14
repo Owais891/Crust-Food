@@ -43,6 +43,17 @@ $paymentTotals = $paidStmt->fetch() ?: ['paid'=>0,'refunded'=>0];
 $netPaid = max(0, round((float)$paymentTotals['paid'] - (float)$paymentTotals['refunded'], 2));
 $remainingBalance = max(0, round((float)$order['total'] - $netPaid, 2));
 
+$modStmt = $pdo->prepare(
+    "SELECT om.reason, om.created_at, u.name AS changed_by_name
+     FROM order_modifications om
+     LEFT JOIN users u ON u.id = om.changed_by
+     WHERE om.order_id = ?
+     ORDER BY om.revision DESC, om.id DESC
+     LIMIT 1"
+);
+$modStmt->execute([$orderId]);
+$latestModification = $modStmt->fetch() ?: null;
+
 $restaurantName = setting('restaurant_name', 'CRUST FOOD');
 $restaurantAddr = setting('restaurant_address', '');
 $restaurantPh   = setting('restaurant_phone', '');
@@ -109,6 +120,16 @@ $restaurantPh   = setting('restaurant_phone', '');
             <?php if (!empty($order['special_instructions'])): ?>
                 <tr><td>Instructions</td><td class="text-right"><?php echo e($order['special_instructions']); ?></td></tr>
             <?php endif; ?>
+            <?php if ($latestModification): ?>
+                <tr>
+                    <td>Last Adjustment</td>
+                    <td class="text-right">
+                        <?php echo e($latestModification['reason']); ?><br>
+                        <?php echo e(date('d M Y, h:i A', strtotime($latestModification['created_at']))); ?>
+                        <?php if (!empty($latestModification['changed_by_name'])): ?> · <?php echo e($latestModification['changed_by_name']); ?><?php endif; ?>
+                    </td>
+                </tr>
+            <?php endif; ?>
         </table>
         <hr>
         <table>
@@ -123,7 +144,12 @@ $restaurantPh   = setting('restaurant_phone', '');
             <tbody>
                 <?php foreach ($items as $it): ?>
                     <tr>
-                        <td><?php echo e($it['food_name']); ?></td>
+                        <td>
+                            <?php echo e($it['food_name']); ?>
+                            <?php if ((int)$it['cancelled_quantity'] > 0): ?>
+                                <br><small><?php echo (int)$it['original_quantity']; ?> original · <?php echo (int)$it['cancelled_quantity']; ?> cancelled · <?php echo (int)$it['quantity']; ?> billed</small>
+                            <?php endif; ?>
+                        </td>
                         <td style="text-align:center;"><?php echo (int)$it['quantity']; ?></td>
                         <td style="text-align:center;"><?php echo (int)$it['cancelled_quantity']; ?></td>
                         <td style="text-align:right;"><?php echo e(money($it['subtotal'])); ?></td>

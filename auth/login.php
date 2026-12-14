@@ -119,7 +119,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </label>
                     <a href="<?php echo BASE_URL; ?>/auth/forgot-password.php" style="font-size:13px;color:var(--crust-black);font-weight:600;">Forgot password?</a>
                 </div>
-                <button type="submit" class="btn-login">Sign In <i class="fa-solid fa-arrow-right ms-1"></i></button>
+                <button type="submit" class="btn-login" id="loginSubmit">
+                    <span id="loginSubmitLabel">Sign In</span>
+                    <i class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i>
+                </button>
             </form>
 
         </div>
@@ -127,5 +130,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="<?php echo ASSETS_URL; ?>/js/main.js?v=<?php echo filemtime(__DIR__ . '/../assets/js/main.js'); ?>"></script>
     <script src="<?php echo ASSETS_URL; ?>/js/validation.js?v=<?php echo filemtime(__DIR__ . '/../assets/js/validation.js'); ?>"></script>
+    <script>
+    window.addEventListener('pageshow', function () {
+        const button = document.getElementById('loginSubmit');
+        const label = document.getElementById('loginSubmitLabel');
+        if (button) {
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
+        }
+        if (label) label.textContent = 'Sign In';
+    });
+    </script>
 </body>
 </html>

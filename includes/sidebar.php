@@ -39,6 +39,12 @@ $menu = [
         </button>
     </div>
 
+    <?php if (!empty($pos_fullscreen)): ?>
+        <div class="sidebar-module-heading" aria-hidden="true">
+            <span>Modules</span>
+        </div>
+    <?php endif; ?>
+
     <nav class="sidebar-nav" aria-label="Admin sections">
         <?php foreach ($menu as $menuItem):
             list($key, $label, $icon, $url, $perm) = $menuItem;

@@ -440,6 +440,8 @@ require __DIR__ . '/../../includes/header.php';
                                     </small>
                                 </div>
                                 <div class="quantity-control" aria-label="Quantity for <?php echo e($it['food_name']); ?>">
+                                    <button type="button" class="edit-qty-reduce" data-reduce="5" aria-label="Reduce quantity by 5">−5</button>
+                                    <button type="button" class="edit-qty-reduce" data-reduce="10" aria-label="Reduce quantity by 10">−10</button>
                                     <button type="button" class="qty-minus" aria-label="Decrease quantity">−</button>
                                     <input type="number" name="quantity[]" min="0" step="1" value="<?php echo $current; ?>" class="edit-quantity">
                                     <button type="button" class="qty-plus" aria-label="Increase quantity">+</button>
@@ -588,6 +590,14 @@ document.querySelectorAll('.edit-order-item').forEach(row => {
         input.value = (parseInt(input.value, 10) || 0) + 1;
         updateCancelledLabel(row);
         calculateEditTotal();
+    });
+    row.querySelectorAll('.edit-qty-reduce').forEach(button => {
+        button.addEventListener('click', () => {
+            const reduceBy = parseInt(button.dataset.reduce, 10) || 0;
+            input.value = Math.max(0, (parseInt(input.value, 10) || 0) - reduceBy);
+            updateCancelledLabel(row);
+            calculateEditTotal();
+        });
     });
     input.addEventListener('change', () => {
         input.value = Math.max(0, parseInt(input.value, 10) || 0);
