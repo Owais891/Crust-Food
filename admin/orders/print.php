@@ -31,6 +31,18 @@ $paymentStmt = $pdo->prepare('SELECT id, payment_number, reference, method, stat
 $paymentStmt->execute([$orderId]);
 $payment = $paymentStmt->fetch() ?: null;
 
+$paidStmt = $pdo->prepare(
+    "SELECT COALESCE(SUM(p.amount),0) AS paid,
+            COALESCE((SELECT SUM(pr.amount) FROM payment_refunds pr
+                      JOIN payments pp ON pp.id = pr.payment_id
+                      WHERE pp.order_id = ?),0) AS refunded
+     FROM payments p WHERE p.order_id = ? AND p.status = 'paid'"
+);
+$paidStmt->execute([$orderId, $orderId]);
+$paymentTotals = $paidStmt->fetch() ?: ['paid'=>0,'refunded'=>0];
+$netPaid = round((float)$paymentTotals['paid'] - (float)$paymentTotals['refunded'], 2);
+$remainingBalance = max(0, round((float)$order['total'] - $netPaid, 2));
+
 $restaurantName = setting('restaurant_name', 'CRUST FOOD');
 $restaurantAddr = setting('restaurant_address', '');
 $restaurantPh   = setting('restaurant_phone', '');
@@ -104,6 +116,7 @@ $restaurantPh   = setting('restaurant_phone', '');
                 <tr>
                     <th style="text-align:left;">Item</th>
                     <th style="text-align:center;">Qty</th>
+                    <th style="text-align:center;">Cancel</th>
                     <th style="text-align:right;">Amt</th>
                 </tr>
             </thead>
@@ -112,6 +125,7 @@ $restaurantPh   = setting('restaurant_phone', '');
                     <tr>
                         <td><?php echo e($it['food_name']); ?></td>
                         <td style="text-align:center;"><?php echo (int)$it['quantity']; ?></td>
+                        <td style="text-align:center;"><?php echo (int)$it['cancelled_quantity']; ?></td>
                         <td style="text-align:right;"><?php echo e(money($it['subtotal'])); ?></td>
                     </tr>
                     <?php if (!empty($it['notes'])): ?>
@@ -135,6 +149,8 @@ $restaurantPh   = setting('restaurant_phone', '');
             <tr style="font-size:14px; font-weight:bold;">
                 <td>TOTAL</td><td class="text-right"><?php echo e(money($order['total'])); ?></td>
             </tr>
+            <tr><td>Paid Amount</td><td class="text-right"><?php echo e(money($netPaid)); ?></td></tr>
+            <tr><td>Remaining Balance</td><td class="text-right"><?php echo e(money($remainingBalance)); ?></td></tr>
         </table>
         <hr>
         <p style="text-align:center;">

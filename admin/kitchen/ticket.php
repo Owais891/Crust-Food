@@ -29,7 +29,7 @@ if (!$order) {
 }
 
 $itemStmt = $pdo->prepare(
-    "SELECT food_name, quantity, notes
+    "SELECT food_name, quantity, original_quantity, cancelled_quantity, item_status, notes
      FROM order_items
      WHERE order_id = ?
      ORDER BY id"
@@ -83,9 +83,13 @@ $items = $itemStmt->fetchAll();
     <?php endif; ?>
     <ul class="items">
         <?php foreach ($items as $item): ?>
+            <?php if ((int)$item['quantity'] <= 0) continue; ?>
             <li>
                 <span class="item-qty">×<?php echo (int)$item['quantity']; ?></span>
                 <div class="item-name"><?php echo e($item['food_name']); ?></div>
+                <?php if ((int)$item['cancelled_quantity'] > 0): ?>
+                    <div class="item-notes">Cancelled quantity: <?php echo (int)$item['cancelled_quantity']; ?> · Original: <?php echo (int)$item['original_quantity']; ?></div>
+                <?php endif; ?>
                 <?php if (!empty($item['notes'])): ?>
                     <div class="item-notes"><?php echo e($item['notes']); ?></div>
                 <?php endif; ?>

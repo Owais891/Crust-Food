@@ -13,7 +13,10 @@ if (is_logged_in()) {
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    csrf_verify();
+    if (!csrf_token_is_valid($_SESSION['csrf_token'] ?? '', $_POST['csrf_token'] ?? '')) {
+        unset($_SESSION['csrf_token']);
+        redirect(BASE_URL . '/auth/login.php?error=session_expired');
+    }
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
 
@@ -86,6 +89,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php endif; ?>
             <?php if (!empty($_GET['error']) && $_GET['error'] === 'inactive'): ?>
                 <div class="alert alert-warning" role="alert" style="font-size:13px;">Your account is inactive.</div>
+            <?php endif; ?>
+            <?php if (!empty($_GET['error']) && $_GET['error'] === 'session_expired'): ?>
+                <div class="alert alert-warning" role="alert" style="font-size:13px;">Your session expired. Please enter your credentials again.</div>
             <?php endif; ?>
 
             <form method="POST" data-validate>

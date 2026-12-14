@@ -13,7 +13,7 @@ define('COLOR_WHITE',     '#FFFFFF');
 // Order statuses
 define('ORDER_STATUSES', [
     'pending', 'confirmed', 'preparing', 'ready',
-    'out_for_delivery', 'completed', 'delivered', 'cancelled'
+    'served', 'out_for_delivery', 'completed', 'delivered', 'cancelled'
 ]);
 
 define('ORDER_STATUS_LABELS', [
@@ -21,6 +21,7 @@ define('ORDER_STATUS_LABELS', [
     'confirmed'        => 'Confirmed',
     'preparing'        => 'Preparing',
     'ready'            => 'Ready',
+    'served'            => 'Served',
     'out_for_delivery' => 'Out for Delivery',
     'completed'        => 'Completed',
     'delivered'        => 'Delivered',
@@ -32,6 +33,7 @@ define('ORDER_STATUS_COLORS', [
     'confirmed'        => 'info',
     'preparing'        => 'warning',
     'ready'            => 'primary',
+    'served'           => 'success',
     'out_for_delivery' => 'info',
     'completed'        => 'success',
     'delivered'        => 'success',

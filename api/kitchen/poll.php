@@ -38,7 +38,7 @@ $ids = array_column($orders, 'id');
 $in  = implode(',', array_fill(0, count($ids), '?'));
 
 $itemStmt = $pdo->prepare(
-    "SELECT order_id, food_name, quantity, notes
+    "SELECT order_id, food_name, quantity, original_quantity, cancelled_quantity, item_status, notes
      FROM order_items
      WHERE order_id IN ($in)
      ORDER BY id"
@@ -49,6 +49,9 @@ foreach ($itemStmt->fetchAll() as $row) {
     $itemsByOrder[(int)$row['order_id']][] = [
         'name'  => $row['food_name'],
         'qty'   => (int)$row['quantity'],
+        'original_qty' => (int)($row['original_quantity'] ?: $row['quantity']),
+        'cancelled_qty' => (int)$row['cancelled_quantity'],
+        'item_status' => $row['item_status'],
         'notes' => $row['notes'],
     ];
 }

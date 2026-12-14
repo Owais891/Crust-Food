@@ -48,6 +48,110 @@ function deduct_inventory_for_order($orderId)
             $pdo->rollBack();
             return ['success' => false, 'message' => 'Order not found.'];
         }
+
+        /**
+         * Adjust inventory after an order item quantity changes.
+         * Positive quantities add usage; negative quantities restore stock.
+         */
+        function adjust_inventory_for_order_changes($pdo, $deltaByFood)
+        {
+            $deltaByFood = array_filter(
+                array_map('intval', $deltaByFood),
+                function ($delta) { return $delta !== 0; }
+            );
+            if (!$deltaByFood) {
+                return ['success' => true];
+            }
+
+            try {
+                $adjustments = [];
+                foreach ($deltaByFood as $foodId => $delta) {
+                    $ri = $pdo->prepare(
+                        "SELECT ri.item_id, ri.quantity, ii.name, r.yield
+                         FROM recipe_ingredients ri
+                         JOIN inventory_items ii ON ii.id = ri.item_id
+                         JOIN recipes r ON r.id = ri.recipe_id
+                         WHERE r.food_id = ?"
+                    );
+                    $ri->execute([(int)$foodId]);
+                    foreach ($ri->fetchAll() as $ing) {
+                        $yield = (float)$ing['yield'];
+                        $ingredientQuantity = (float)$ing['quantity'];
+                        if ($yield <= 0 || $ingredientQuantity <= 0) {
+                            throw new RuntimeException('Invalid recipe quantities for ' . $ing['name'] . '.');
+                        }
+                        $need = $ingredientQuantity * $delta / $yield;
+                        $adjustments[(int)$ing['item_id']]['need'] =
+                            ($adjustments[(int)$ing['item_id']]['need'] ?? 0) + $need;
+                        $adjustments[(int)$ing['item_id']]['name'] = $ing['name'];
+                    }
+                }
+
+                ksort($adjustments, SORT_NUMERIC);
+                $stockStmt = $pdo->prepare('SELECT name, quantity FROM inventory_items WHERE id = ? FOR UPDATE');
+                foreach ($adjustments as $itemId => &$adjustment) {
+                    $stockStmt->execute([$itemId]);
+                    $stock = $stockStmt->fetch();
+                    if (!$stock) {
+                        throw new RuntimeException('Inventory item not found: ' . $adjustment['name']);
+                    }
+                    $amount = (float)$adjustment['need'];
+                    if ($amount > 0) {
+                        $amount = max(0.001, ceil($amount * 1000 - 1e-9) / 1000);
+                        if ((float)$stock['quantity'] < $amount) {
+                            throw new RuntimeException(
+                                'Insufficient stock of ' . $stock['name']
+                                . ': need ' . $amount . ', have ' . $stock['quantity']
+                            );
+                        }
+                        $adjustment['signed_amount'] = $amount;
+                    } else {
+                        $adjustment['signed_amount'] = $amount;
+                    }
+                }
+                unset($adjustment);
+
+                $updateUsage = $pdo->prepare('UPDATE inventory_items SET quantity = quantity - ?, updated_at = NOW() WHERE id = ?');
+                $updateRestore = $pdo->prepare('UPDATE inventory_items SET quantity = quantity + ?, updated_at = NOW() WHERE id = ?');
+                $transaction = $pdo->prepare(
+                    "INSERT INTO inventory_transactions
+                        (item_id, type, quantity, reference, note, created_by)
+                     VALUES (?, ?, ?, ?, ?, ?)"
+                );
+
+                $reference = 'Order edit';
+                foreach ($adjustments as $itemId => $adjustment) {
+                    $amount = (float)$adjustment['signed_amount'];
+                    if ($amount > 0) {
+                        $updateUsage->execute([$amount, $itemId]);
+                        $transaction->execute([
+                            $itemId,
+                            'usage',
+                            $amount,
+                            $reference,
+                            'Ingredient usage added by order quantity increase',
+                            $_SESSION['user_id'] ?? null,
+                        ]);
+                    } elseif ($amount < 0) {
+                        $restoreAmount = abs($amount);
+                        $updateRestore->execute([$restoreAmount, $itemId]);
+                        $transaction->execute([
+                            $itemId,
+                            'adjustment',
+                            $restoreAmount,
+                            $reference,
+                            'Stock restored by cancelled/reduced order quantity',
+                            $_SESSION['user_id'] ?? null,
+                        ]);
+                    }
+                }
+
+                sync_food_availability($pdo);
+                return ['success' => true];
+            } catch (Throwable $e) {
+                return ['success' => false, 'message' => $e->getMessage()];
+            }
+        }
         if ((int)$row['inventory_deducted'] === 1) {
             $pdo->commit();
             return ['success' => true];

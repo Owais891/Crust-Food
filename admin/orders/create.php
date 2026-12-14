@@ -400,6 +400,11 @@ require __DIR__ . '/../../includes/header.php';
                                             </select>
                                         <?php endif; ?>
                                     </div>
+                                    <div class="quantity-control menu-quantity-control" data-id="<?php echo (int)$f['id']; ?>">
+                                        <button type="button" class="menu-qty-minus" aria-label="Decrease quantity">−</button>
+                                        <input type="number" class="menu-qty-input" min="1" step="1" value="1" aria-label="Quantity for <?php echo e($f['name']); ?>">
+                                        <button type="button" class="menu-qty-plus" aria-label="Increase quantity">+</button>
+                                    </div>
                                     <button type="button" class="btn btn-sm btn-crust add-btn" <?php echo $f['is_available'] ? '' : 'disabled'; ?>>
                                         <i class="fa-solid fa-plus"></i>
                                     </button>
@@ -586,11 +591,25 @@ document.querySelectorAll('#catTabs a').forEach(a => {
 });
 
 // Add to cart
+document.querySelectorAll('.menu-quantity-control').forEach(control => {
+    const input = control.querySelector('.menu-qty-input');
+    control.querySelector('.menu-qty-minus').addEventListener('click', () => {
+        input.value = Math.max(1, (parseInt(input.value, 10) || 1) - 1);
+    });
+    control.querySelector('.menu-qty-plus').addEventListener('click', () => {
+        input.value = (parseInt(input.value, 10) || 1) + 1;
+    });
+    input.addEventListener('change', () => {
+        input.value = Math.max(1, parseInt(input.value, 10) || 1);
+    });
+});
+
 document.querySelectorAll('.add-btn').forEach(btn => {
     btn.addEventListener('click', () => {
         const wrapper = btn.closest('.food-item');
         const id    = parseInt(wrapper.dataset.id);
         const name  = wrapper.dataset.name;
+        const selectedQuantity = Math.max(1, parseInt(wrapper.querySelector('.menu-qty-input').value, 10) || 1);
         const sizeSelect = wrapper.querySelector('.food-size-select');
         const size = sizeSelect ? sizeSelect.options[sizeSelect.selectedIndex] : null;
         const sizeId = size ? parseInt(size.value) : 0;
@@ -598,9 +617,9 @@ document.querySelectorAll('.add-btn').forEach(btn => {
         const price = size ? parseFloat(size.dataset.price) : parseFloat(wrapper.dataset.price);
         const found = cart.find(c => c.id === id && c.sizeId === sizeId);
         if (found) {
-            found.qty++;
+            found.qty += selectedQuantity;
         } else {
-            cart.push({id, sizeId, sizeName, name, price, qty: 1, notes: ''});
+            cart.push({id, sizeId, sizeName, name, price, qty: selectedQuantity, notes: ''});
         }
         renderCart();
     });

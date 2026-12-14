@@ -182,10 +182,11 @@ CREATE TABLE `orders` (
   `total` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   `payment_method` VARCHAR(40) DEFAULT NULL,
   `payment_status` ENUM('paid','failed','refunded') NOT NULL DEFAULT 'failed',
-  `status` ENUM('pending','confirmed','preparing','ready','out_for_delivery','completed','delivered','cancelled') NOT NULL DEFAULT 'pending',
+  `status` ENUM('pending','confirmed','preparing','ready','served','out_for_delivery','completed','delivered','cancelled') NOT NULL DEFAULT 'pending',
   `cancel_reason` VARCHAR(255) DEFAULT NULL,
   `special_instructions` TEXT DEFAULT NULL,
   `inventory_deducted` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'prevents double deduction',
+  `edit_revision` INT UNSIGNED NOT NULL DEFAULT 0,
   `created_by` INT UNSIGNED DEFAULT NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -211,6 +212,9 @@ CREATE TABLE `order_items` (
   `food_name` VARCHAR(150) NOT NULL,
   `price` DECIMAL(10,2) NOT NULL,
   `quantity` INT NOT NULL DEFAULT 1,
+  `original_quantity` INT NOT NULL DEFAULT 1,
+  `cancelled_quantity` INT NOT NULL DEFAULT 0,
+  `item_status` ENUM('active','cancelled','removed') NOT NULL DEFAULT 'active',
   `subtotal` DECIMAL(10,2) NOT NULL,
   `notes` VARCHAR(255) DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -234,6 +238,22 @@ CREATE TABLE `order_status_history` (
   PRIMARY KEY (`id`),
   KEY `idx_osh_order` (`order_id`),
   CONSTRAINT `fk_osh_order` FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `order_modifications` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_id` INT UNSIGNED NOT NULL,
+  `revision` INT UNSIGNED NOT NULL DEFAULT 1,
+  `reason` VARCHAR(255) NOT NULL,
+  `before_snapshot` JSON NOT NULL,
+  `after_snapshot` JSON NOT NULL,
+  `changed_by` INT UNSIGNED DEFAULT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_order_revision` (`order_id`,`revision`),
+  KEY `idx_mod_order` (`order_id`),
+  CONSTRAINT `fk_mod_order` FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_mod_user` FOREIGN KEY (`changed_by`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =====================================================================

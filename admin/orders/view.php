@@ -56,6 +56,7 @@ $nextStatusMap = [
     'confirmed'        => ['preparing', 'cancelled'],
     'preparing'        => ['ready'],
     'ready'            => $order['order_type'] === 'delivery' ? ['cancelled'] : ['completed', 'cancelled'],
+    'served'           => ['completed', 'cancelled'],
     'out_for_delivery' => ['delivered', 'cancelled'],
     'completed'        => [],
     'delivered'        => [],
@@ -85,6 +86,11 @@ require __DIR__ . '/../../includes/header.php';
         <a href="<?php echo BASE_URL; ?>/admin/orders/print.php?id=<?php echo (int)$order['id']; ?>" target="_blank" class="btn-crust-dark">
             <i class="fa-solid fa-print"></i> Print
         </a>
+        <?php if (!in_array($order['status'], ['completed','delivered','cancelled'], true)): ?>
+            <a href="<?php echo BASE_URL; ?>/admin/orders/edit.php?id=<?php echo (int)$order['id']; ?>" class="btn-outline-crust">
+                <i class="fa-solid fa-pen-to-square"></i> Edit Order
+            </a>
+        <?php endif; ?>
         <a href="<?php echo BASE_URL; ?>/admin/kitchen/ticket.php?id=<?php echo (int)$order['id']; ?>" target="_blank" rel="noopener noreferrer" class="btn-outline-crust">
             <i class="fa-solid fa-utensils"></i> Kitchen Ticket
         </a>
@@ -109,6 +115,8 @@ require __DIR__ . '/../../includes/header.php';
                                 <tr>
                                     <th>Item</th>
                                     <th class="text-center">Qty</th>
+                                    <th class="text-center">Original</th>
+                                    <th class="text-center">Cancelled</th>
                                     <th class="text-end">Price</th>
                                     <th class="text-end">Subtotal</th>
                                 </tr>
@@ -123,6 +131,8 @@ require __DIR__ . '/../../includes/header.php';
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-center"><?php echo (int)$it['quantity']; ?></td>
+                                        <td class="text-center"><?php echo (int)($it['original_quantity'] ?: $it['quantity']); ?></td>
+                                        <td class="text-center text-danger fw-700"><?php echo (int)$it['cancelled_quantity']; ?></td>
                                         <td class="text-end"><?php echo money($it['price']); ?></td>
                                         <td class="text-end fw-600"><?php echo money($it['subtotal']); ?></td>
                                     </tr>

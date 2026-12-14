@@ -37,7 +37,7 @@ $ids = array_column($orders, 'id');
 $itemsByOrder = [];
 if ($ids) {
     $in = implode(',', array_fill(0, count($ids), '?'));
-    $itemStmt = $pdo->prepare("SELECT order_id, food_name, quantity, notes FROM order_items WHERE order_id IN ($in) ORDER BY id");
+    $itemStmt = $pdo->prepare("SELECT order_id, food_name, quantity, original_quantity, cancelled_quantity, item_status, notes FROM order_items WHERE order_id IN ($in) ORDER BY id");
     $itemStmt->execute($ids);
     foreach ($itemStmt->fetchAll() as $row) {
         $itemsByOrder[(int)$row['order_id']][] = $row;
@@ -116,8 +116,16 @@ require __DIR__ . '/../../includes/header.php';
                                     <?php if (!empty($it['notes'])): ?>
                                         <small class="text-muted d-block fs-7">↳ <?php echo e($it['notes']); ?></small>
                                     <?php endif; ?>
+                                    <?php if ((int)$it['cancelled_quantity'] > 0): ?>
+                                        <small class="text-danger d-block fs-7">
+                                            Cancelled: <?php echo (int)$it['cancelled_quantity']; ?>
+                                            · Original: <?php echo (int)$it['original_quantity']; ?>
+                                        </small>
+                                    <?php endif; ?>
                                 </span>
-                                <span class="qty">x<?php echo (int)$it['quantity']; ?></span>
+                                <span class="qty <?php echo (int)$it['quantity'] === 0 ? 'text-danger' : ''; ?>">
+                                    <?php echo (int)$it['quantity'] === 0 ? 'CANCELLED' : 'x' . (int)$it['quantity']; ?>
+                                </span>
                             </li>
                         <?php endforeach; ?>
                     </ul>
@@ -339,8 +347,13 @@ require __DIR__ . '/../../includes/header.php';
                 <li>
                     <span>${esc(it.name)}
                         ${it.notes ? `<small class="text-muted d-block fs-7">↳ ${esc(it.notes)}</small>` : ''}
+                        ${parseInt(it.cancelled_qty || 0) > 0
+                            ? `<small class="text-danger d-block fs-7">Cancelled: ${parseInt(it.cancelled_qty)} · Original: ${parseInt(it.original_qty)}</small>`
+                            : ''}
                     </span>
-                    <span class="qty">x${parseInt(it.qty)}</span>
+                    <span class="qty ${parseInt(it.qty) === 0 ? 'text-danger' : ''}">
+                        ${parseInt(it.qty) === 0 ? 'CANCELLED' : 'x' + parseInt(it.qty)}
+                    </span>
                 </li>`).join('');
 
             const instr = o.instructions

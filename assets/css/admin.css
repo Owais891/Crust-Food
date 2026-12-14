@@ -31,6 +31,49 @@
 .kds-card .kds-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .kds-card .kds-actions button { flex: 1; font-size: 12px; padding: 7px; min-width: 90px; }
 
+/* Professional POS quantity controls */
+.quantity-control {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+}
+.quantity-control button {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    background: #f7f7f7;
+    color: #222;
+    font-size: 18px;
+    font-weight: 700;
+}
+.quantity-control button:hover { background: #f5c400; }
+.quantity-control input {
+    width: 54px;
+    height: 34px;
+    border: 0;
+    border-left: 1px solid #eee;
+    border-right: 1px solid #eee;
+    text-align: center;
+    font-weight: 700;
+}
+.menu-quantity-control {
+    flex-shrink: 0;
+}
+.menu-quantity-control button {
+    width: 28px;
+    height: 30px;
+}
+.menu-quantity-control input {
+    width: 42px;
+    height: 30px;
+}
+.edit-order-item {
+    background: #fff;
+}
+
 /* Tables grid view */
 .tables-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
 .table-tile {
