@@ -35,6 +35,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $reason = trim($_POST['modification_reason'] ?? '');
     $submittedRevision = (int)($_POST['edit_revision'] ?? -1);
+    $submissionKey = trim($_POST['submission_key'] ?? '');
+    $expectedSubmissionKeys = $_SESSION['order_edit_submission_keys'] ?? [];
+    $expectedSubmissionKey = is_array($expectedSubmissionKeys)
+        ? ($expectedSubmissionKeys[$orderId] ?? '')
+        : '';
+    if ($submissionKey === ''
+        || $expectedSubmissionKey === ''
+        || !hash_equals($expectedSubmissionKey, $submissionKey)) {
+        set_flash('error', 'This edit was already submitted or the form has expired. Reload the order.');
+        redirect(BASE_URL . '/admin/orders/edit.php?id=' . $orderId);
+    }
     $managerAuthorized = isset($_POST['manager_authorization']);
     $refundAmount = (float)($_POST['refund_amount'] ?? 0);
 
@@ -93,6 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'quantity' => (int)$existing['quantity'],
                 'cancelled_quantity' => (int)$existing['cancelled_quantity'],
                 'subtotal' => (float)$existing['subtotal'],
+                'notes' => $existing['notes'] ?? '',
             ];
         }
 
@@ -115,6 +127,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ((int)$candidate['id'] === $itemId) {
                     $existing = $candidate;
                     break;
+                }
+            }
+
+            // Items omitted from the submitted editable cart were removed by the manager.
+            foreach ($existingItems as $existing) {
+                $itemId = (int)$existing['id'];
+                if (isset($keptIds[$itemId])) {
+                    continue;
+                }
+                $originalQuantity = (int)($existing['original_quantity'] ?: $existing['quantity']);
+                $oldRemaining = (int)$existing['quantity'];
+                $itemUpdate->execute([
+                    0,
+                    max(1, $originalQuantity),
+                    max(0, $originalQuantity),
+                    0,
+                    $existing['notes'],
+                    'cancelled',
+                    $itemId,
+                    $orderId,
+                ]);
+                $delta = 0 - $oldRemaining;
+                if ($delta !== 0) {
+                    $foodId = (int)$existing['food_id'];
+                    $deltaByFood[$foodId] = ($deltaByFood[$foodId] ?? 0) + $delta;
                 }
             }
             if (!$existing) {
@@ -165,6 +202,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, 'active')"
         );
 
+        $hasAddedItems = false;
         foreach ($addFoodIds as $index => $rawFoodId) {
             $foodId = (int)$rawFoodId;
             $qty = (int)($addQuantities[$index] ?? 0);
@@ -201,6 +239,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $itemNote !== '' ? $itemNote : null,
             ]);
             $deltaByFood[$foodId] = ($deltaByFood[$foodId] ?? 0) + $qty;
+            $hasAddedItems = true;
         }
 
         $activeItemsStmt = $pdo->prepare(
@@ -287,13 +326,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ((int)$before['quantity'] !== (int)$after['quantity']) {
                         $changeSummary[] = $after['food_name'] . ' ' . (int)$before['quantity'] . ' -> ' . (int)$after['quantity']
                             . ' (' . (int)$after['cancelled_quantity'] . ' cancelled)';
+                    } elseif ((string)($before['notes'] ?? '') !== (string)($after['notes'] ?? '')) {
+                        $changeSummary[] = $after['food_name'] . ' notes updated';
                     }
                     break;
                 }
             }
         }
-        if (!$changeSummary) {
-            $changeSummary[] = 'Order items updated';
+        if ($hasAddedItems) {
+            $changeSummary[] = 'New menu item(s) added';
+        }
+        if (!$changeSummary && !$hasAddedItems && $refundAmount <= 0) {
+            throw new RuntimeException('No order changes were detected.');
         }
 
         $pdo->prepare(
@@ -345,6 +389,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ->execute([$newPaymentStatus, $orderId]);
 
         $pdo->commit();
+        if (!isset($_SESSION['order_edit_submission_keys']) || !is_array($_SESSION['order_edit_submission_keys'])) {
+            $_SESSION['order_edit_submission_keys'] = [];
+        }
+        unset($_SESSION['order_edit_submission_keys'][$orderId]);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -361,6 +409,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $itemStmt = $pdo->prepare("SELECT * FROM order_items WHERE order_id = ? ORDER BY id");
 $itemStmt->execute([$orderId]);
 $items = $itemStmt->fetchAll();
+
+if (!isset($_SESSION['order_edit_submission_keys']) || !is_array($_SESSION['order_edit_submission_keys'])) {
+    $_SESSION['order_edit_submission_keys'] = [];
+}
+$_SESSION['order_edit_submission_keys'][$orderId] = bin2hex(random_bytes(32));
 
 $paidStmt = $pdo->prepare(
     "SELECT COALESCE(SUM(p.amount),0) -
@@ -414,6 +467,7 @@ require __DIR__ . '/../../includes/header.php';
 <form method="post" id="editOrderForm">
     <?php echo csrf_field(); ?>
     <input type="hidden" name="edit_revision" value="<?php echo (int)$order['edit_revision']; ?>">
+    <input type="hidden" name="submission_key" value="<?php echo e($_SESSION['order_edit_submission_keys'][$orderId] ?? ''); ?>">
 
     <div class="row g-3">
         <div class="col-lg-8">
@@ -450,6 +504,10 @@ require __DIR__ . '/../../includes/header.php';
                                     <small class="text-muted d-block">Line total</small>
                                     <strong class="edit-line-total"><?php echo money((float)$it['price'] * $current); ?></strong>
                                 </div>
+                                <button type="button" class="btn btn-outline-danger remove-edit-item"
+                                        aria-label="Remove <?php echo e($it['food_name']); ?>">
+                                    <i class="fa-solid fa-trash" aria-hidden="true"></i> Remove
+                                </button>
                             </div>
                             <input type="text" name="item_notes[]" class="form-control form-control-sm mt-2"
                                    maxlength="255" value="<?php echo e($it['notes'] ?: ''); ?>" placeholder="Item notes / special instructions">
@@ -604,6 +662,14 @@ document.querySelectorAll('.edit-order-item').forEach(row => {
         updateCancelledLabel(row);
         calculateEditTotal();
     });
+    const removeButton = row.querySelector('.remove-edit-item');
+    if (removeButton) {
+        removeButton.addEventListener('click', () => {
+            if (!confirm('Remove this item from the order?')) return;
+            row.remove();
+            calculateEditTotal();
+        });
+    }
 });
 
 function updateCancelledLabel(row) {

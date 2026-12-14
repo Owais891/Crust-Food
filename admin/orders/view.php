@@ -39,6 +39,16 @@ $histStmt = $pdo->prepare(
 $histStmt->execute([$orderId]);
 $history = $histStmt->fetchAll();
 
+$modStmt = $pdo->prepare(
+    "SELECT om.*, u.name AS user_name
+     FROM order_modifications om
+     LEFT JOIN users u ON u.id = om.changed_by
+     WHERE om.order_id = ?
+     ORDER BY om.revision DESC, om.id DESC"
+);
+$modStmt->execute([$orderId]);
+$modifications = $modStmt->fetchAll();
+
 // Payment records
 $payStmt = $pdo->prepare("SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC");
 $payStmt->execute([$orderId]);
@@ -210,6 +220,33 @@ require __DIR__ . '/../../includes/header.php';
                             </li>
                         <?php endforeach; ?>
                     </ul>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <div class="crust-card mt-3">
+            <div class="card-header">
+                <h5><i class="fa-solid fa-pen-to-square text-warning me-2"></i>Modification History</h5>
+            </div>
+            <div class="card-body">
+                <?php if (!$modifications): ?>
+                    <div class="empty-state" style="padding:20px;">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                        <p class="mb-0">No order modifications have been recorded.</p>
+                    </div>
+                <?php else: ?>
+                    <?php foreach ($modifications as $mod): ?>
+                        <div class="border rounded p-3 mb-2">
+                            <div class="d-flex justify-content-between gap-2">
+                                <div class="fw-700">Revision <?php echo (int)$mod['revision']; ?></div>
+                                <small class="text-muted"><?php echo e(fmt_datetime($mod['created_at'])); ?></small>
+                            </div>
+                            <div class="fs-7 text-muted mt-1">
+                                <?php echo e($mod['reason']); ?>
+                                <?php if (!empty($mod['user_name'])): ?> &middot; by <?php echo e($mod['user_name']); ?><?php endif; ?>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
                 <?php endif; ?>
             </div>
         </div>
