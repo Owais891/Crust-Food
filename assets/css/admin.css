@@ -76,7 +76,22 @@
 
 /* Full-screen restaurant POS menu */
 .pos-fullscreen .crust-sidebar {
-    display: none;
+    display: flex;
+    transform: translateX(-100%);
+    visibility: hidden;
+}
+.pos-fullscreen .crust-sidebar.open {
+    transform: translateX(0);
+    visibility: visible;
+    box-shadow: 12px 0 30px rgba(0, 0, 0, 0.22);
+}
+.pos-fullscreen .btn-menu {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.pos-fullscreen .btn-toggle-sidebar {
+    display: inline-flex;
 }
 .pos-fullscreen .admin-content {
     margin-left: 0;

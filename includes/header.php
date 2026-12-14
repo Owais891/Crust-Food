@@ -28,9 +28,7 @@ $active     = $active ?? '';
 <body class="admin-body<?php echo !empty($pos_fullscreen) ? ' pos-fullscreen' : ''; ?>">
 <a class="skip-link" href="#admin-main">Skip to main content</a>
 <div class="admin-wrapper">
-    <?php if (empty($pos_fullscreen)): ?>
-        <?php require __DIR__ . '/sidebar.php'; ?>
-    <?php endif; ?>
+    <?php require __DIR__ . '/sidebar.php'; ?>
     <div class="admin-content" id="adminContent">
         <?php require __DIR__ . '/navbar.php'; ?>
         <main class="admin-main" id="admin-main" tabindex="-1">
