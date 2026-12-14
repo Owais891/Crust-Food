@@ -181,6 +181,20 @@ function purchase_payment_status(float $total, float $paid): string
     return $paid > 0 ? 'partial' : 'unpaid';
 }
 
+/** Get the settlement status for an order after payments and refunds. */
+function order_payment_status(float $total, float $netPaid): string
+{
+    $total = round($total, 2);
+    $netPaid = round($netPaid, 2);
+    if ($netPaid <= 0) {
+        return $total > 0 ? 'refunded' : 'paid';
+    }
+    if ($netPaid >= $total) {
+        return 'paid';
+    }
+    return 'failed';
+}
+
 /** Calculate and validate an order discount applied to the item subtotal. */
 function calculate_order_discount($subtotal, $value, $type)
 {

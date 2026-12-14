@@ -40,7 +40,7 @@ $paidStmt = $pdo->prepare(
 );
 $paidStmt->execute([$orderId, $orderId]);
 $paymentTotals = $paidStmt->fetch() ?: ['paid'=>0,'refunded'=>0];
-$netPaid = round((float)$paymentTotals['paid'] - (float)$paymentTotals['refunded'], 2);
+$netPaid = max(0, round((float)$paymentTotals['paid'] - (float)$paymentTotals['refunded'], 2));
 $remainingBalance = max(0, round((float)$order['total'] - $netPaid, 2));
 
 $restaurantName = setting('restaurant_name', 'CRUST FOOD');

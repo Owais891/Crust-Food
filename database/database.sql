@@ -182,7 +182,7 @@ CREATE TABLE `orders` (
   `total` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   `payment_method` VARCHAR(40) DEFAULT NULL,
   `payment_status` ENUM('paid','failed','refunded') NOT NULL DEFAULT 'failed',
-  `status` ENUM('pending','confirmed','preparing','ready','served','out_for_delivery','completed','delivered','cancelled') NOT NULL DEFAULT 'pending',
+  `status` ENUM('pending','accepted','confirmed','preparing','ready','served','out_for_delivery','completed','delivered','cancelled') NOT NULL DEFAULT 'pending',
   `cancel_reason` VARCHAR(255) DEFAULT NULL,
   `special_instructions` TEXT DEFAULT NULL,
   `inventory_deducted` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'prevents double deduction',

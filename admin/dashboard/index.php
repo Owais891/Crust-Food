@@ -16,6 +16,7 @@ if (can('orders.manage')) {
     $quickMenuItems = $pdo->query(
         "SELECT f.id, f.category_id, f.name, f.image, f.price, f.is_active, f.is_available
          FROM food_items f
+         WHERE f.is_active = 1 AND f.is_available = 1
          ORDER BY f.is_featured DESC, f.name ASC"
     )->fetchAll();
 }
@@ -57,12 +58,55 @@ $activeCustomers = $pdo->query(
 $deliveryCharge = (float)setting('delivery_charge', 0);
 $_SESSION['order_submission_key'] = bin2hex(random_bytes(32));
 
+$dashboardStats = [
+    'today_orders' => (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE DATE(created_at)=CURDATE()")->fetchColumn(),
+    'today_revenue' => (float)$pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE DATE(created_at)=CURDATE() AND status IN ('completed','delivered')")->fetchColumn(),
+    'pending_orders' => (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE status IN ('pending','accepted','confirmed','preparing','ready','served')")->fetchColumn(),
+    'completed_orders' => (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE status IN ('completed','delivered')")->fetchColumn(),
+    'cancelled_orders' => (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE status='cancelled'")->fetchColumn(),
+    'customers' => (int)$pdo->query("SELECT COUNT(*) FROM customers WHERE status='active'")->fetchColumn(),
+    'low_stock' => (int)$pdo->query("SELECT COUNT(*) FROM inventory_items WHERE status='active' AND quantity <= min_quantity")->fetchColumn(),
+];
+$dashboardStats['best_seller'] = $pdo->query(
+    "SELECT food_name
+     FROM order_items
+     GROUP BY food_name
+     ORDER BY SUM(quantity) DESC
+     LIMIT 1"
+)->fetchColumn() ?: 'No sales yet';
+
 $page_title = 'Dashboard';
 $active = 'dashboard';
 $pos_fullscreen = true;
 require __DIR__ . '/../../includes/header.php';
 ?>
 <?php if (can('orders.manage')): ?>
+    <div class="row g-2 mb-3 pos-kpi-row" aria-label="Today's restaurant summary">
+        <div class="col-6 col-md-3 col-xl-2">
+            <div class="pos-kpi-card"><span>Today's Orders</span><strong><?php echo (int)$dashboardStats['today_orders']; ?></strong></div>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+            <div class="pos-kpi-card"><span>Today's Revenue</span><strong><?php echo money($dashboardStats['today_revenue']); ?></strong></div>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+            <div class="pos-kpi-card"><span>Active Orders</span><strong><?php echo (int)$dashboardStats['pending_orders']; ?></strong></div>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+            <div class="pos-kpi-card"><span>Completed</span><strong><?php echo (int)$dashboardStats['completed_orders']; ?></strong></div>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+            <div class="pos-kpi-card"><span>Cancelled</span><strong><?php echo (int)$dashboardStats['cancelled_orders']; ?></strong></div>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+            <div class="pos-kpi-card"><span>Active Customers</span><strong><?php echo (int)$dashboardStats['customers']; ?></strong></div>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+            <div class="pos-kpi-card"><span>Low Stock Items</span><strong><?php echo (int)$dashboardStats['low_stock']; ?></strong></div>
+        </div>
+        <div class="col-12 col-md-6 col-xl-4">
+            <div class="pos-kpi-card"><span>Best-Selling Product</span><strong><?php echo e($dashboardStats['best_seller']); ?></strong></div>
+        </div>
+    </div>
     <div class="row g-3 align-items-start" id="dashboardOrderLayout">
         <section class="col-lg-8" id="dashboardMenuSection" aria-labelledby="quick-menu-heading">
             <div class="crust-card">

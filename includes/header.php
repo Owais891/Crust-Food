@@ -28,13 +28,17 @@ $active     = $active ?? '';
 <body class="admin-body<?php echo !empty($pos_fullscreen) ? ' pos-fullscreen' : ''; ?>">
 <a class="skip-link" href="#admin-main">Skip to main content</a>
 <div class="admin-wrapper">
-    <?php require __DIR__ . '/sidebar.php'; ?>
+    <?php if (empty($hide_admin_sidebar)): ?>
+        <?php require __DIR__ . '/sidebar.php'; ?>
+    <?php endif; ?>
     <div class="admin-content" id="adminContent">
         <?php require __DIR__ . '/navbar.php'; ?>
         <main class="admin-main" id="admin-main" tabindex="-1">
+            <div aria-live="polite" aria-atomic="true">
             <?php foreach (get_flash() as $f): ?>
                 <div class="alert alert-<?php echo $f['type'] === 'error' ? 'danger' : $f['type']; ?> alert-dismissible fade show" role="alert">
                     <?php echo e($f['message']); ?>
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             <?php endforeach; ?>
+            </div>

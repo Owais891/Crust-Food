@@ -28,6 +28,8 @@ if (!$canManage && !$canKitchen) {
 
 // Forward transitions kitchen staff are allowed to perform.
 $kitchenTransitions = [
+    'pending'   => 'accepted',
+    'accepted'  => 'preparing',
     'confirmed' => 'preparing',
     'preparing' => 'ready',
     'ready'     => 'served',
@@ -67,8 +69,10 @@ if (($status === 'delivered' && $order['order_type'] !== 'delivery')
 // Kitchen-only users are restricted to forward transitions.
 if (!$canManage && $canKitchen) {
     $allowedNext = $kitchenTransitions[$order['status']] ?? null;
-    if ($order['status'] === 'ready' && $order['order_type'] === 'delivery') {
-        $allowedNext = null;
+    if ($order['status'] === 'ready') {
+        $allowedNext = $order['order_type'] === 'dine_in'
+            ? 'served'
+            : ($order['order_type'] === 'takeaway' ? 'completed' : null);
     }
     if ($allowedNext === null || $allowedNext !== $status) {
         set_flash('error', 'You can only advance orders through the kitchen workflow.');

@@ -81,6 +81,27 @@
         if (sidebar && !window.matchMedia('(max-width: 992px)').matches) setSidebarOpen(false);
     });
 
+    // Consistent submit feedback and duplicate-submission prevention.
+    document.querySelectorAll('form').forEach(function (form) {
+        form.addEventListener('submit', function () {
+            if (form.dataset.submitting === 'true') return;
+            form.dataset.submitting = 'true';
+            form.setAttribute('aria-busy', 'true');
+            var submitButtons = form.querySelectorAll('[type="submit"]');
+            submitButtons.forEach(function (button) {
+                if (button.disabled) return;
+                button.disabled = true;
+                button.dataset.originalLabel = button.innerHTML;
+                var spinner = document.createElement('span');
+                spinner.className = 'spinner-border spinner-border-sm me-2';
+                spinner.setAttribute('aria-hidden', 'true');
+                button.innerHTML = '';
+                button.appendChild(spinner);
+                button.appendChild(document.createTextNode('Please wait...'));
+            });
+        });
+    });
+
     // Password visibility controls
     document.querySelectorAll('[data-toggle-password]').forEach(function (button) {
         button.addEventListener('click', function () {

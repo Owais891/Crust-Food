@@ -222,7 +222,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  subtotal, discount, discount_type, tax, total,
                  payment_method, payment_status, status, special_instructions,
                  inventory_deducted, created_by, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'paid', 'confirmed', ?, 0, ?, NOW())"
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'paid', 'pending', ?, 0, ?, NOW())"
         );
         $insOrder->execute([
             $orderNumber,
@@ -283,7 +283,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Initial status history
         $pdo->prepare(
             "INSERT INTO order_status_history (order_id, status, note, changed_by, created_at)
-             VALUES (?, 'confirmed', 'Order placed and sent to kitchen', ?, NOW())"
+             VALUES (?, 'pending', 'Order placed and waiting for kitchen acceptance', ?, NOW())"
         )->execute([$newOrderId, $_SESSION['user_id'] ?? null]);
 
         if ($order_type === 'delivery') {
@@ -318,7 +318,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
  +----------------------------------------------------------------*/
 $_SESSION['order_submission_key'] = bin2hex(random_bytes(32));
 $categories = $pdo->query("SELECT * FROM categories WHERE status = 'active' ORDER BY sort_order, name")->fetchAll();
-$foods      = $pdo->query("SELECT id, category_id, name, description, price, image, is_available FROM food_items WHERE is_active = 1 ORDER BY name")->fetchAll();
+$foods      = $pdo->query("SELECT id, category_id, name, description, price, image, is_available FROM food_items WHERE is_active = 1 AND is_available = 1 ORDER BY name")->fetchAll();
 $tables     = $pdo->query("SELECT * FROM tables WHERE status = 'available' ORDER BY table_number")->fetchAll();
 $customers  = $pdo->query("SELECT id, name, phone FROM customers WHERE status = 'active' ORDER BY name")->fetchAll();
 $sizeOptionsByFood = [];
@@ -341,10 +341,12 @@ $deliveryCharge = (float)setting('delivery_charge', 0);
 
 $page_title = 'Create Order';
 $active     = 'orders';
+$pos_fullscreen = true;
+$hide_admin_sidebar = true;
 require __DIR__ . '/../../includes/header.php';
 ?>
 
-<div class="page-header">
+<div class="page-header pos-page-header">
     <div>
         <h2><i class="fa-solid fa-cart-plus text-warning me-2"></i>Create Order</h2>
         <p class="breadcrumb-mini"><a href="<?php echo BASE_URL; ?>/admin/orders/">Orders</a> &rsaquo; New</p>
@@ -357,15 +359,17 @@ require __DIR__ . '/../../includes/header.php';
 <form method="post" id="orderForm" action="<?php echo BASE_URL; ?>/admin/orders/create.php">
     <?php echo csrf_field(); ?>
     <input type="hidden" name="submission_key" value="<?php echo e($_SESSION['order_submission_key']); ?>">
-    <div class="row g-3">
+    <div class="row g-3" id="posOrderLayout">
         <!-- Left: food selector -->
-        <div class="col-lg-7">
-            <div class="crust-card">
+        <div class="col-lg-8">
+            <div class="crust-card pos-menu-card">
                 <div class="card-header">
                     <h5><i class="fa-solid fa-utensils text-warning me-2"></i>Customer Menu</h5>
                 </div>
                 <div class="card-body">
-                    <p class="text-muted">Select the items the customer requests. Placing the order sends it to the kitchen.</p>
+                    <div class="d-flex flex-wrap gap-2 align-items-center mb-3 pos-menu-toolbar">
+                        <input type="search" id="posMenuSearch" class="form-control" placeholder="Search menu items..." aria-label="Search menu items">
+                    </div>
                     <!-- Category tabs -->
                     <div class="crust-tabs" id="catTabs">
                         <a href="#" data-cat="0" class="active">All</a>
@@ -374,31 +378,30 @@ require __DIR__ . '/../../includes/header.php';
                         <?php endforeach; ?>
                     </div>
 
-                    <div class="row g-2" id="foodGrid">
+                    <div class="row g-3" id="foodGrid">
                         <?php foreach ($foods as $f): ?>
                             <?php
                             $itemSizes = $sizeOptionsByFood[(int)$f['id']] ?? [];
                             $startingPrice = $itemSizes ? (float)$itemSizes[0]['price'] : (float)$f['price'];
                             $imageUrl = food_image_url($f);
                             ?>
-                            <div class="col-12 col-md-6 food-item" data-cat="<?php echo (int)$f['category_id']; ?>"
+                            <div class="col-12 col-sm-6 col-xl-4 food-item" data-cat="<?php echo (int)$f['category_id']; ?>"
                                  data-id="<?php echo (int)$f['id']; ?>"
                                  data-name="<?php echo e($f['name']); ?>"
                                  data-price="<?php echo (float)$f['price']; ?>">
-                                <div class="d-flex align-items-center gap-2 p-2 border rounded mb-2 h-100">
+                                <div class="pos-food-card h-100">
                                     <?php if ($imageUrl !== ''): ?>
-                                        <img src="<?php echo e($imageUrl); ?>" class="food-thumb flex-shrink-0" alt="<?php echo e($f['name']); ?>">
+                                        <img src="<?php echo e($imageUrl); ?>" class="pos-food-image" alt="<?php echo e($f['name']); ?>">
                                     <?php else: ?>
-                                        <div class="food-thumb flex-shrink-0 d-flex align-items-center justify-content-center bg-light">
+                                        <div class="pos-food-image pos-food-placeholder d-flex align-items-center justify-content-center">
                                             <i class="fa-solid fa-burger text-muted"></i>
                                         </div>
                                     <?php endif; ?>
-                                    <div class="flex-grow-1 min-w-0">
-                                        <div class="fw-600 text-truncate" style="font-size:13px;"><?php echo e($f['name']); ?></div>
-                                        <div class="text-warning fw-700" style="font-size:13px;"><?php echo $itemSizes ? 'From ' : ''; ?><?php echo money($startingPrice); ?></div>
+                                    <div class="pos-food-details">
+                                        <div class="pos-food-name" title="<?php echo e($f['name']); ?>"><?php echo e($f['name']); ?></div>
+                                        <div class="text-warning fw-700 pos-food-price"><?php echo $itemSizes ? 'From ' : ''; ?><?php echo money($startingPrice); ?></div>
                                         <?php if ($itemSizes): ?>
-                                            <select class="form-select form-select-sm food-size-select mt-1"
-                                                    style="max-width:100%;"
+                                            <select class="form-select form-select-sm food-size-select"
                                                     aria-label="Size for <?php echo e($f['name']); ?>">
                                                 <?php foreach ($itemSizes as $index => $size): ?>
                                                     <option value="<?php echo (int)$size['id']; ?>"
@@ -411,14 +414,16 @@ require __DIR__ . '/../../includes/header.php';
                                             </select>
                                         <?php endif; ?>
                                     </div>
-                                    <div class="quantity-control menu-quantity-control" data-id="<?php echo (int)$f['id']; ?>">
-                                        <button type="button" class="menu-qty-minus" aria-label="Decrease quantity">−</button>
-                                        <input type="number" class="menu-qty-input" min="1" step="1" value="1" aria-label="Quantity for <?php echo e($f['name']); ?>">
-                                        <button type="button" class="menu-qty-plus" aria-label="Increase quantity">+</button>
+                                    <div class="pos-food-actions">
+                                        <div class="quantity-control menu-quantity-control" data-id="<?php echo (int)$f['id']; ?>">
+                                            <button type="button" class="menu-qty-minus" aria-label="Decrease quantity">−</button>
+                                            <input type="number" class="menu-qty-input" min="1" step="1" value="1" aria-label="Quantity for <?php echo e($f['name']); ?>">
+                                            <button type="button" class="menu-qty-plus" aria-label="Increase quantity">+</button>
+                                        </div>
+                                        <button type="button" class="btn btn-crust add-btn" <?php echo $f['is_available'] ? '' : 'disabled'; ?> aria-label="Add <?php echo e($f['name']); ?> to cart">
+                                            <i class="fa-solid fa-cart-plus"></i> Add
+                                        </button>
                                     </div>
-                                    <button type="button" class="btn btn-sm btn-crust add-btn" <?php echo $f['is_available'] ? '' : 'disabled'; ?>>
-                                        <i class="fa-solid fa-plus"></i>
-                                    </button>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -428,8 +433,8 @@ require __DIR__ . '/../../includes/header.php';
         </div>
 
         <!-- Right: cart + customer info -->
-        <div class="col-lg-5">
-            <div class="crust-card mb-3">
+        <div class="col-lg-4">
+            <div class="crust-card mb-3 pos-order-details">
                 <div class="card-header">
                     <h5><i class="fa-solid fa-receipt text-warning me-2"></i>Order Details</h5>
                 </div>
@@ -597,6 +602,17 @@ document.querySelectorAll('#catTabs a').forEach(a => {
         const cat = a.dataset.cat;
         document.querySelectorAll('.food-item').forEach(item => {
             item.style.display = (cat === '0' || item.dataset.cat === cat) ? '' : 'none';
+        });
+
+        const posMenuSearch = document.getElementById('posMenuSearch');
+        posMenuSearch.addEventListener('input', () => {
+            const search = posMenuSearch.value.trim().toLowerCase();
+            document.querySelectorAll('.food-item').forEach(item => {
+                const matchesSearch = !search || item.dataset.name.toLowerCase().includes(search);
+                const activeCat = document.querySelector('#catTabs a.active')?.dataset.cat || '0';
+                const matchesCat = activeCat === '0' || item.dataset.cat === activeCat;
+                item.style.display = matchesSearch && matchesCat ? '' : 'none';
+            });
         });
     });
 });

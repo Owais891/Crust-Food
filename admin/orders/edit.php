@@ -232,7 +232,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              WHERE p.order_id = ? AND p.status = 'paid'"
         );
         $paidStmt->execute([$orderId, $orderId]);
-        $netPaid = round((float)$paidStmt->fetchColumn(), 2);
+        $netPaid = max(0, round((float)$paidStmt->fetchColumn(), 2));
         $oldTotal = (float)$lockedOrder['total'];
 
         $newRevision = (int)$lockedOrder['edit_revision'] + 1;
@@ -340,10 +340,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $netPaid = round($netPaid - $refundAmount, 2);
         }
 
-        $newPaymentStatus = $netPaid >= $total ? 'paid' : 'failed';
-        if ($refundAmount >= $oldTotal && $total === 0) {
-            $newPaymentStatus = 'refunded';
-        }
+        $newPaymentStatus = order_payment_status($total, $netPaid);
         $pdo->prepare("UPDATE orders SET payment_status = ? WHERE id = ?")
             ->execute([$newPaymentStatus, $orderId]);
 
@@ -374,7 +371,7 @@ $paidStmt = $pdo->prepare(
      WHERE p.order_id = ? AND p.status = 'paid'"
 );
 $paidStmt->execute([$orderId, $orderId]);
-$netPaid = round((float)$paidStmt->fetchColumn(), 2);
+$netPaid = max(0, round((float)$paidStmt->fetchColumn(), 2));
 
 $categories = $pdo->query("SELECT id, name FROM categories WHERE status = 'active' ORDER BY sort_order, name")->fetchAll();
 $foods = $pdo->query(

@@ -1,7 +1,7 @@
 <?php
 /**
  * CRUST FOOD - Kitchen polling API.
- * Returns JSON of active kitchen orders (confirmed / preparing / ready / served).
+ * Returns JSON of active kitchen orders (pending / accepted / confirmed / preparing / ready / served).
  *
  * Response:
  *   { success: true, orders: [ { id, order_number, customer_name, order_type, status,
@@ -26,9 +26,9 @@ $orders = $pdo->query(
             t.table_number
      FROM orders o
      LEFT JOIN tables t ON t.id = o.table_id
-     WHERE o.status IN ('confirmed','preparing','ready','served')
+     WHERE o.status IN ('pending','accepted','confirmed','preparing','ready','served')
      ORDER BY
-        FIELD(o.status, 'served','ready','preparing','confirmed'),
+        FIELD(o.status, 'served','ready','preparing','accepted','confirmed','pending'),
         o.created_at ASC"
 )->fetchAll();
 

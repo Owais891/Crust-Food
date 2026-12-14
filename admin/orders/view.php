@@ -52,7 +52,8 @@ if ($order['table_id']) {
 
 // Next statuses (UI suggestion based on current status)
 $nextStatusMap = [
-    'pending'          => ['confirmed', 'cancelled'],
+    'pending'          => ['accepted', 'cancelled'],
+    'accepted'         => ['preparing', 'cancelled'],
     'confirmed'        => ['preparing', 'cancelled'],
     'preparing'        => ['ready'],
     'ready'            => $order['order_type'] === 'delivery' ? ['cancelled'] : ['served', 'cancelled'],

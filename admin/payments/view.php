@@ -57,13 +57,56 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'refun
 
     try {
         $pdo->beginTransaction();
+        $lockStmt = $pdo->prepare(
+            "SELECT p.* FROM payments p WHERE p.id = ? FOR UPDATE"
+        );
+        $lockStmt->execute([$paymentId]);
+        $lockedPayment = $lockStmt->fetch();
+        if (!$lockedPayment || $lockedPayment['status'] !== 'paid') {
+            throw new RuntimeException('This payment is no longer refundable.');
+        }
+
+        $refundStmt = $pdo->prepare(
+            "SELECT COALESCE(SUM(amount),0) FROM payment_refunds WHERE payment_id = ?"
+        );
+        $refundStmt->execute([$paymentId]);
+        $alreadyRefunded = (float)$refundStmt->fetchColumn();
+        $refundable = round((float)$lockedPayment['amount'] - $alreadyRefunded, 2);
+        if ($refundAmount > $refundable) {
+            throw new RuntimeException(
+                'Refund amount exceeds the remaining refundable amount of ' . money($refundable) . '.'
+            );
+        }
+
         $pdo->prepare(
             "INSERT INTO payment_refunds (payment_id, amount, reason, processed_by, created_at)
              VALUES (?, ?, ?, ?, NOW())"
         )->execute([$paymentId, $refundAmount, $refundReason, $_SESSION['user_id'] ?? null]);
 
-        $pdo->prepare("UPDATE payments SET status = 'refunded' WHERE id = ?")->execute([$paymentId]);
-        $pdo->prepare("UPDATE orders SET payment_status = 'refunded' WHERE id = ?")->execute([$payRow['order_id']]);
+        $newRefundedTotal = round($alreadyRefunded + $refundAmount, 2);
+        $paymentStatus = $newRefundedTotal >= (float)$lockedPayment['amount'] ? 'refunded' : 'paid';
+        $pdo->prepare("UPDATE payments SET status = ?, updated_at = NOW() WHERE id = ?")
+            ->execute([$paymentStatus, $paymentId]);
+
+        $orderBalanceStmt = $pdo->prepare(
+            "SELECT o.total,
+                    COALESCE(SUM(CASE WHEN p.status='paid' THEN p.amount ELSE 0 END),0)
+                      - COALESCE((SELECT SUM(pr.amount)
+                                  FROM payment_refunds pr
+                                  JOIN payments rp ON rp.id=pr.payment_id
+                                  WHERE rp.order_id=o.id),0) AS net_paid
+             FROM orders o
+             LEFT JOIN payments p ON p.order_id=o.id
+             WHERE o.id=?
+             GROUP BY o.id,o.total"
+        );
+        $orderBalanceStmt->execute([$payRow['order_id']]);
+        $orderBalance = $orderBalanceStmt->fetch();
+        $netPaid = round((float)($orderBalance['net_paid'] ?? 0), 2);
+        $orderTotal = round((float)($orderBalance['total'] ?? 0), 2);
+        $orderPaymentStatus = order_payment_status($orderTotal, $netPaid);
+        $pdo->prepare("UPDATE orders SET payment_status = ?, payment_method = ?, updated_at=NOW() WHERE id=?")
+            ->execute([$orderPaymentStatus, $lockedPayment['method'], $payRow['order_id']]);
         $pdo->commit();
     } catch (Exception $e) {
         if ($pdo->inTransaction()) {
@@ -97,6 +140,12 @@ if (!$payment) {
     redirect(BASE_URL . '/admin/payments/');
 }
 $canRefundCash = $payment['method'] === 'cash' && $payment['status'] === 'paid';
+$refundRemainingStmt = $pdo->prepare(
+    "SELECT COALESCE(SUM(amount),0) FROM payment_refunds WHERE payment_id=?"
+);
+$refundRemainingStmt->execute([$paymentId]);
+$refundRemaining = max(0, round((float)$payment['amount'] - (float)$refundRemainingStmt->fetchColumn(), 2));
+$canRefundCash = $canRefundCash && $refundRemaining > 0;
 $openRefundModal = $canRefundCash && ($_GET['refund'] ?? '') === '1';
 
 // Refund history
@@ -248,8 +297,8 @@ require __DIR__ . '/../../includes/header.php';
                         <div class="input-group">
                             <span class="input-group-text"><?php echo e(setting('currency_symbol', 'Rs ')); ?></span>
                             <input type="number" name="refund_amount" class="form-control"
-                                   min="0.01" max="<?php echo (float)$payment['amount']; ?>"
-                                   value="<?php echo (float)$payment['amount']; ?>" step="0.01" required>
+                                   min="0.01" max="<?php echo $refundRemaining; ?>"
+                                   value="<?php echo $refundRemaining; ?>" step="0.01" required>
                         </div>
                         <small class="text-muted">Original payment: <?php echo money($payment['amount']); ?></small>
                     </div>

@@ -17,6 +17,7 @@
 .kds-card.status-preparing { border-left-color: var(--crust-warning); background: #fffaf0; }
 .kds-card.status-ready     { border-left-color: var(--crust-success); background: #f2faf6; }
 .kds-card.status-confirmed { border-left-color: var(--crust-info); }
+.kds-card.status-accepted { border-left-color: var(--crust-info); background: #f3f8ff; }
 .kds-card.status-pending   { border-left-color: var(--crust-text-muted); }
 .kds-card .kds-head {
     display: flex; justify-content: space-between; align-items: center;
@@ -111,6 +112,9 @@
     max-height: calc(100vh - 98px);
     overflow-y: auto;
 }
+.pos-fullscreen .crust-navbar .btn-menu {
+    display: none;
+}
 .pos-live-receipt {
     background: #fffdf4;
     border: 1px dashed #d5c98d;
@@ -152,6 +156,132 @@
     .pos-fullscreen .pos-cart-panel {
         position: static;
         max-height: none;
+    }
+}
+
+/* Accurate order-placement POS layout */
+.pos-page-header {
+    margin-bottom: 14px;
+}
+.pos-menu-card .card-body {
+    max-height: calc(100vh - 180px);
+    overflow-y: auto;
+}
+.pos-menu-toolbar input {
+    max-width: 320px;
+}
+.pos-menu-card #catTabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-bottom: 14px;
+    padding-bottom: 4px;
+}
+.pos-menu-card #catTabs a {
+    flex: 0 0 auto;
+}
+.pos-food-card {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    grid-template-areas:
+        "image details"
+        "actions actions";
+    gap: 10px;
+    min-height: 185px;
+    padding: 12px;
+    border: 1px solid var(--crust-border);
+    border-radius: 10px;
+    background: #fff;
+}
+.pos-food-image {
+    grid-area: image;
+    width: 84px;
+    height: 84px;
+    border-radius: 8px;
+    object-fit: cover;
+    object-position: center;
+}
+.pos-food-placeholder {
+    background: #f5f5f5;
+}
+.pos-food-details {
+    grid-area: details;
+    min-width: 0;
+}
+.pos-food-name {
+    min-height: 38px;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+.pos-food-price {
+    margin: 3px 0 7px;
+    font-size: 13px;
+}
+.pos-food-details .food-size-select {
+    width: 100%;
+    min-height: 36px;
+    font-size: 12px;
+}
+.pos-food-actions {
+    grid-area: actions;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-top: 1px solid #eee;
+    padding-top: 10px;
+}
+.pos-food-actions .add-btn {
+    min-width: 82px;
+    height: 34px;
+}
+.pos-order-details,
+.pos-order-details + .crust-card {
+    width: 100%;
+}
+.pos-fullscreen .pos-order-details {
+    max-height: none;
+}
+.pos-fullscreen #posOrderLayout .col-lg-4 {
+    position: sticky;
+    top: 78px;
+    align-self: start;
+    max-height: calc(100vh - 98px);
+    overflow-y: auto;
+}
+
+@media (max-width: 1199.98px) {
+    .pos-food-card {
+        grid-template-columns: 72px minmax(0, 1fr);
+    }
+    .pos-food-image {
+        width: 72px;
+        height: 72px;
+    }
+}
+@media (max-width: 991.98px) {
+    .pos-menu-card .card-body {
+        max-height: none;
+    }
+    .pos-fullscreen #posOrderLayout .col-lg-4,
+    .pos-fullscreen #posOrderLayout .col-lg-8 {
+        position: static;
+        max-height: none;
+    }
+}
+@media (max-width: 575.98px) {
+    .pos-food-card {
+        grid-template-columns: 68px minmax(0, 1fr);
+        min-height: 175px;
+    }
+    .pos-food-image {
+        width: 68px;
+        height: 68px;
+    }
+    .pos-menu-toolbar input {
+        max-width: 100%;
+        width: 100%;
     }
 }
 
@@ -272,3 +402,63 @@ tr.low-stock td:first-child { border-left: 3px solid var(--crust-danger); }
 .status-timeline li { position: relative; padding-left: 26px; padding-bottom: 14px; border-left: 2px solid var(--crust-border); margin-left: 6px; }
 .status-timeline li:before { content: ""; position: absolute; left: -7px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--crust-yellow); border: 2px solid #fff; }
 .status-timeline li:last-child { border-left-color: transparent; }
+
+/* HCI global focus, status, and compact dashboard standards */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid #1f5fa8;
+    outline-offset: 3px;
+}
+button, .btn, .btn-crust, .btn-crust-dark, .btn-outline-crust,
+.action-btn, .quantity-control button {
+    min-height: 44px;
+}
+.quantity-control button, .menu-quantity-control button {
+    min-height: 34px;
+}
+.table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+.table-crust {
+    min-width: 680px;
+}
+.alert, .toast-crust {
+    border-left-width: 5px;
+}
+.empty-state {
+    min-height: 180px;
+}
+.pos-kpi-card {
+    min-height: 82px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 12px 14px;
+    background: #fff;
+    border: 1px solid var(--crust-border);
+    border-radius: 10px;
+}
+.pos-kpi-card span {
+    color: var(--crust-text-muted);
+    font-size: 12px;
+}
+.pos-kpi-card strong {
+    color: var(--crust-black);
+    font-size: 18px;
+}
+.pos-kpi-row {
+    width: 100%;
+}
+[aria-busy="true"] {
+    cursor: wait;
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}

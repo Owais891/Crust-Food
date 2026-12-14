@@ -19,9 +19,9 @@ $orders = $pdo->query(
             t.table_number
      FROM orders o
      LEFT JOIN tables t ON t.id = o.table_id
-     WHERE o.status IN ('confirmed','preparing','ready','served')
+     WHERE o.status IN ('pending','accepted','confirmed','preparing','ready','served')
      ORDER BY
-        FIELD(o.status, 'served','ready','preparing','confirmed'),
+        FIELD(o.status, 'served','ready','preparing','accepted','confirmed','pending'),
         o.created_at ASC"
 )->fetchAll();
 
@@ -49,6 +49,8 @@ if ($ids) {
 }
 
 // Counts
+$pendingCount   = count_rows('orders', "status = 'pending'");
+$acceptedCount  = count_rows('orders', "status IN ('accepted','confirmed')");
 $confirmedCount = count_rows('orders', "status = 'confirmed'");
 $preparingCount = count_rows('orders', "status = 'preparing'");
 $readyCount     = count_rows('orders', "status = 'ready'");
@@ -65,6 +67,8 @@ require __DIR__ . '/../../includes/header.php';
         <p class="breadcrumb-mini">Live order board &middot; auto-refresh every 10s</p>
     </div>
     <div class="d-flex gap-2 align-items-center">
+        <span class="badge-status badge-secondary">New: <?php echo $pendingCount; ?></span>
+        <span class="badge-status badge-info">Accepted: <?php echo $acceptedCount; ?></span>
         <span class="badge-status badge-info">Confirmed: <?php echo $confirmedCount; ?></span>
         <span class="badge-status badge-warning">Preparing: <?php echo $preparingCount; ?></span>
         <span class="badge-status badge-primary">Ready: <?php echo $readyCount; ?></span>
@@ -79,7 +83,7 @@ require __DIR__ . '/../../includes/header.php';
 </div>
 <span id="voiceAnnouncementStatus" class="visually-hidden" aria-live="polite"></span>
 
-<div id="kdsContainer">
+<div id="kdsContainer" aria-live="polite" aria-busy="false">
     <?php if (!$orders): ?>
         <div class="crust-card">
             <div class="card-body">
@@ -151,14 +155,26 @@ require __DIR__ . '/../../includes/header.php';
                            class="btn btn-outline-dark" target="_blank" rel="noopener noreferrer">
                             <i class="fa-solid fa-print"></i> Ticket
                         </a>
-                        <?php if ($o['status'] === 'confirmed'): ?>
+                        <?php if (in_array($o['status'], ['pending','confirmed'], true)): ?>
+                            <?php $nextStatus = $o['status'] === 'pending' ? 'accepted' : 'preparing'; ?>
+                            <?php $actionLabel = $o['status'] === 'pending' ? 'Accept Order' : 'Start Preparing'; ?>
+                            <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/update_status.php">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="order_id" value="<?php echo (int)$o['id']; ?>">
+                                <input type="hidden" name="status" value="<?php echo e($nextStatus); ?>">
+                                <input type="hidden" name="return" value="kitchen">
+                                <button type="submit" class="btn btn-<?php echo $o['status'] === 'pending' ? 'secondary' : 'warning'; ?>">
+                                    <i class="fa-solid fa-<?php echo $o['status'] === 'pending' ? 'check' : 'fire'; ?>"></i> <?php echo e($actionLabel); ?>
+                                </button>
+                            </form>
+                        <?php elseif ($o['status'] === 'accepted'): ?>
                             <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/update_status.php">
                                 <?php echo csrf_field(); ?>
                                 <input type="hidden" name="order_id" value="<?php echo (int)$o['id']; ?>">
                                 <input type="hidden" name="status" value="preparing">
                                 <input type="hidden" name="return" value="kitchen">
                                 <button type="submit" class="btn btn-warning">
-                                    <i class="fa-solid fa-fire"></i> Start
+                                    <i class="fa-solid fa-fire"></i> Start Preparing
                                 </button>
                             </form>
                         <?php elseif ($o['status'] === 'preparing'): ?>
@@ -174,6 +190,17 @@ require __DIR__ . '/../../includes/header.php';
                         <?php elseif ($o['status'] === 'ready'): ?>
                             <?php if ($o['order_type'] === 'delivery'): ?>
                                 <span class="badge-status badge-primary">Ready for Delivery</span>
+                            <?php elseif ($o['order_type'] === 'takeaway'): ?>
+                                <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/update_status.php">
+                                    <?php echo csrf_field(); ?>
+                                    <input type="hidden" name="order_id" value="<?php echo (int)$o['id']; ?>">
+                                    <input type="hidden" name="status" value="completed">
+                                    <input type="hidden" name="return" value="kitchen">
+                                    <button type="submit" class="btn btn-success"
+                                            onclick="return confirm('Complete this takeaway order?');">
+                                        <i class="fa-solid fa-circle-check"></i> Complete
+                                    </button>
+                                </form>
                             <?php else: ?>
                                 <form method="post" action="<?php echo BASE_URL; ?>/admin/orders/update_status.php">
                                     <?php echo csrf_field(); ?>
@@ -271,6 +298,11 @@ require __DIR__ . '/../../includes/header.php';
         const currentStatuses = {};
         orders.forEach(function(order) {
             const key = String(order.id);
+            if (order.status === 'pending' && knownOrderStatuses.get(key) !== 'pending') {
+                const message = 'New order ' + order.order_number + ' is waiting for acceptance.';
+                voiceAnnouncementStatus.textContent = message;
+                speak(message);
+            }
             if (order.status === 'ready' && knownOrderStatuses.get(key) !== 'ready') {
                 if (order.order_type !== 'delivery') {
                     const customer = order.customer_name ? order.customer_name + ', ' : '';
@@ -316,13 +348,29 @@ require __DIR__ . '/../../includes/header.php';
         const ticketUrl = <?php echo json_encode(BASE_URL . '/admin/kitchen/ticket.php'); ?> + '?id=' + o.id;
 
         let btn = '';
-        if (o.status === 'confirmed') {
+        if (o.status === 'pending') {
+            btn = `<form method="post" action="${updateUrl}">
+                ${csrf}
+                <input type="hidden" name="order_id" value="${o.id}">
+                <input type="hidden" name="status" value="accepted">
+                <input type="hidden" name="return" value="kitchen">
+                <button type="submit" class="btn btn-secondary"><i class="fa-solid fa-check"></i> Accept Order</button>
+            </form>`;
+        } else if (o.status === 'confirmed') {
             btn = `<form method="post" action="${updateUrl}">
                 ${csrf}
                 <input type="hidden" name="order_id" value="${o.id}">
                 <input type="hidden" name="status" value="preparing">
                 <input type="hidden" name="return" value="kitchen">
                 <button type="submit" class="btn btn-warning"><i class="fa-solid fa-fire"></i> Start</button>
+            </form>`;
+        } else if (o.status === 'accepted') {
+            btn = `<form method="post" action="${updateUrl}">
+                ${csrf}
+                <input type="hidden" name="order_id" value="${o.id}">
+                <input type="hidden" name="status" value="preparing">
+                <input type="hidden" name="return" value="kitchen">
+                <button type="submit" class="btn btn-warning"><i class="fa-solid fa-fire"></i> Start Preparing</button>
             </form>`;
         } else if (o.status === 'preparing') {
             btn = `<form method="post" action="${updateUrl}">
@@ -335,6 +383,16 @@ require __DIR__ . '/../../includes/header.php';
         } else if (o.status === 'ready') {
             if (o.order_type === 'delivery') {
                 btn = '<span class="badge-status badge-primary">Ready for Delivery</span>';
+            } else if (o.order_type === 'takeaway') {
+                btn = `<form method="post" action="${updateUrl}">
+                    ${csrf}
+                    <input type="hidden" name="order_id" value="${o.id}">
+                    <input type="hidden" name="status" value="completed">
+                    <input type="hidden" name="return" value="kitchen">
+                    <button type="submit" class="btn btn-success" onclick="return confirm('Complete this takeaway order?');">
+                        <i class="fa-solid fa-circle-check"></i> Complete
+                    </button>
+                </form>`;
             } else {
                 btn = `<form method="post" action="${updateUrl}">
                     ${csrf}
@@ -415,6 +473,7 @@ require __DIR__ . '/../../includes/header.php';
 
     async function poll() {
         try {
+            container.setAttribute('aria-busy', 'true');
             const res = await fetch(POLL_URL, { credentials: 'same-origin' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
@@ -425,6 +484,8 @@ require __DIR__ . '/../../includes/header.php';
         } catch (err) {
             // Silent fail - keep showing the previous render.
             console.warn('KDS poll failed:', err);
+        } finally {
+            container.setAttribute('aria-busy', 'false');
         }
     }
 

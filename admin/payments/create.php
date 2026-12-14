@@ -63,6 +63,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $pdo->beginTransaction();
 
+        $lockOrder = $pdo->prepare('SELECT id, total, payment_status FROM orders WHERE id=? FOR UPDATE');
+        $lockOrder->execute([$orderId]);
+        $lockedOrder = $lockOrder->fetch();
+        if (!$lockedOrder) {
+            throw new RuntimeException('Order not found.');
+        }
+
+        $paidStmt = $pdo->prepare(
+            "SELECT COALESCE(SUM(p.amount),0)
+              - COALESCE((SELECT SUM(pr.amount)
+                          FROM payment_refunds pr
+                          JOIN payments rp ON rp.id=pr.payment_id
+                          WHERE rp.order_id=?),0)
+             FROM payments p
+             WHERE p.order_id=? AND p.status='paid'"
+        );
+        $paidStmt->execute([$orderId, $orderId]);
+        $netPaid = round((float)$paidStmt->fetchColumn(), 2);
+        $orderTotal = round((float)$lockedOrder['total'], 2);
+        $remaining = round($orderTotal - $netPaid, 2);
+        if ($status === 'paid' && $amount > max(0, $remaining)) {
+            throw new RuntimeException(
+                'Payment amount exceeds the remaining balance of ' . money(max(0, $remaining)) . '.'
+            );
+        }
+
         $pdo->prepare(
             "INSERT INTO payments
                 (payment_number, order_id, amount, method, status, reference, received_by, created_at)
@@ -79,9 +105,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $newPaymentId = (int)$pdo->lastInsertId();
 
-        // Sync the order's payment status to match the new payment
-        $pdo->prepare("UPDATE orders SET payment_status = ?, payment_method = ? WHERE id = ?")
-            ->execute([$status, $method, $orderId]);
+        $newNetPaid = $status === 'paid'
+            ? round($netPaid + $amount, 2)
+            : $netPaid;
+        $orderPaymentStatus = order_payment_status($orderTotal, $newNetPaid);
+        $pdo->prepare("UPDATE orders SET payment_status = ?, payment_method = ?, updated_at=NOW() WHERE id = ?")
+            ->execute([$orderPaymentStatus, $method, $orderId]);
 
         $pdo->commit();
     } catch (Exception $e) {
